@@ -36,10 +36,13 @@ static inline void dcache_clean_range(const void *ptr, size_t len) {
 
 static int find_sd_bmp(char *out, size_t cap) {
     static const char *const dirs[] = { "/image_msa", "/image_msb", "/mnt/sd0", "/mnt/sd1", "/setting" };
+    static const char *const names[] = { "OPENGATE_BOOT.BMP", "opengate_boot.bmp" };
     for (size_t i = 0; i < sizeof(dirs) / sizeof(dirs[0]); i++) {
-        snprintf(out, cap, "%s/OPENGATE_BOOT.BMP", dirs[i]);
-        int fd = open(out, O_RDONLY);
-        if (fd >= 0) { close(fd); return 1; }
+        for (size_t j = 0; j < 2; j++) {
+            snprintf(out, cap, "%s/%s", dirs[i], names[j]);
+            int fd = open(out, O_RDONLY);
+            if (fd >= 0) { close(fd); return 1; }
+        }
     }
     return 0;
 }
@@ -175,12 +178,27 @@ static int find_grm_fbs(uint64_t *op0, uint64_t *op1) {
     return (p0 >= 0x400000000ULL && p0 < 0x500000000ULL) ? 0 : -6;
 }
 
-static void paint_splash_child(const uint16_t *splash) {
-    usleep(1200000u);
+static void paint_splash_child(void) {
+    /* Wait for FX30 to exit USB mode and remount SD card (/image_msa / /image_msb) */
+    usleep(1800000u);
+    uint16_t *splash = (uint16_t *)malloc(OSD_BYTES);
+    if (!splash) _exit(0);
+
+    int loaded = 0;
+    char bmp[160];
+    for (int tries = 0; tries < 24; tries++) {
+        if (find_sd_bmp(bmp, sizeof(bmp)) && load_bmp_rgba4444(bmp, splash) == 0) {
+            loaded = 1;
+            break;
+        }
+        usleep(250000u);
+    }
+    if (!loaded) render_default_splash(splash);
+
     uint64_t p0 = 0, p1 = 0;
-    if (find_grm_fbs(&p0, &p1) != 0) _exit(0);
+    if (find_grm_fbs(&p0, &p1) != 0) { free(splash); _exit(0); }
     int mfd = open("/dev/mem", O_RDWR);
-    if (mfd < 0) _exit(0);
+    if (mfd < 0) { free(splash); _exit(0); }
 
     uint64_t pb0 = p0 & ~0xFFFULL, po0 = p0 - pb0;
     size_t l0 = (size_t)((po0 + OSD_BYTES + 0xFFFULL) & ~0xFFFULL);
@@ -200,7 +218,7 @@ static void paint_splash_child(const uint16_t *splash) {
     if (sv0 && sv1 && (fb0 || fb1)) {
         if (fb0) memcpy(sv0, fb0, OSD_BYTES);
         if (fb1) memcpy(sv1, fb1, OSD_BYTES);
-        for (int t = 0; t < 450; t++) {
+        for (int t = 0; t < 500; t++) {
             if (fb0) { memcpy(fb0, splash, OSD_BYTES); dcache_clean_range(fb0, OSD_BYTES); }
             if (fb1) { memcpy(fb1, splash, OSD_BYTES); dcache_clean_range(fb1, OSD_BYTES); }
             usleep(4500u);
@@ -208,7 +226,7 @@ static void paint_splash_child(const uint16_t *splash) {
         if (fb0) { memcpy(fb0, sv0, OSD_BYTES); dcache_clean_range(fb0, OSD_BYTES); }
         if (fb1) { memcpy(fb1, sv1, OSD_BYTES); dcache_clean_range(fb1, OSD_BYTES); }
     }
-    free(sv0); free(sv1);
+    free(sv0); free(sv1); free(splash);
     if (m0 != MAP_FAILED) munmap(m0, l0);
     if (m1 != MAP_FAILED) munmap(m1, l1);
     close(mfd);
@@ -220,29 +238,18 @@ static void ram_splash_init(void) {
     int fd = open(RESULT_PATH, O_WRONLY | O_CREAT | O_EXCL, 0600);
     if (fd < 0) return;
 
-    uint16_t *splash = (uint16_t *)malloc(OSD_BYTES);
-    char src[160] = "built-in TRIES PROJECT";
     int ok = 0;
-    if (splash) {
-        char bmp[160];
-        if (find_sd_bmp(bmp, sizeof(bmp)) && load_bmp_rgba4444(bmp, splash) == 0) {
-            snprintf(src, sizeof(src), "%s", bmp);
-        } else {
-            render_default_splash(splash);
+    uint64_t p0 = 0, p1 = 0;
+    if (find_grm_fbs(&p0, &p1) == 0) {
+        pid_t pid = fork();
+        if (pid == 0) {
+            signal(SIGHUP, SIG_IGN);
+            setsid();
+            pid_t pid2 = fork();
+            if (pid2 == 0) paint_splash_child();
+            _exit(0);
         }
-        uint64_t p0 = 0, p1 = 0;
-        if (find_grm_fbs(&p0, &p1) == 0) {
-            pid_t pid = fork();
-            if (pid == 0) {
-                signal(SIGHUP, SIG_IGN);
-                setsid();
-                pid_t pid2 = fork();
-                if (pid2 == 0) paint_splash_child(splash);
-                _exit(0);
-            }
-            if (pid > 0) ok = 1;
-        }
-        free(splash);
+        if (pid > 0) ok = 1;
     }
 
     char out[512];
@@ -250,10 +257,10 @@ static void ram_splash_init(void) {
         out, sizeof(out),
         "readcheck 1 level 1933\neuid %d\n"
         "== FX30 6.01 RAM-Only Boot Splash Preview ==\n"
-        "SPLASH_SRC: %s\n"
+        "SPLASH_MODE: waiting for SD remount (OPENGATE_BOOT.BMP -> fallback TRIES PROJECT)\n"
         "OUTCOME: %s\n"
         "== done, bytes written before this line: 180\n",
-        (int)geteuid(), src, ok ? "RAM_SPLASH_OK" : "RAM_SPLASH_FAIL"
+        (int)geteuid(), ok ? "RAM_SPLASH_OK" : "RAM_SPLASH_FAIL"
     );
     if (n > 0) (void)write(fd, out, (size_t)n);
     close(fd);

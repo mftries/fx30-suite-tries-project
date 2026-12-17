@@ -2,6 +2,7 @@
 #define _UNICODE
 #define WIN32_LEAN_AND_MEAN
 #include <windows.h>
+#include <commdlg.h>
 #include <shellapi.h>
 #include <shlobj.h>
 #include <stdint.h>
@@ -15,12 +16,14 @@
 #define ID_BTN_UNINSTALL  103
 #define ID_BTN_SELFTEST   104
 #define ID_BTN_DRIVER     110
+#define ID_BTN_REVERTDRV  114
 #define ID_TAB_PERM       111
 #define ID_TAB_RAM        112
 #define ID_BTN_PT         105
 #define ID_BTN_EN         106
 #define ID_BTN_COPY       107
 #define ID_BTN_OPENOUT    108
+#define ID_BTN_MAKEBMP    113
 #define ID_EDIT_LOG       109
 
 #define WM_APP_LOGLINE    (WM_APP + 1)
@@ -48,7 +51,7 @@
 /* ---- App state ---- */
 static HWND g_hwnd = NULL;
 static HWND g_logEdit = NULL;
-static HWND g_btns[11];
+static HWND g_btns[13];
 static HFONT g_fTitle, g_fSub, g_fBtn, g_fSmall, g_fMono, g_fIntro, g_fTag;
 static HBRUSH g_brBg, g_brLog;
 
@@ -75,8 +78,9 @@ typedef struct {
     const wchar_t *r4t, *r4tag, *r4d;
     const wchar_t *b4t, *b4tag, *b4d;
     const wchar_t *b5t, *b5tag, *b5d;
+    const wchar_t *b6t, *b6tag, *b6d;
     const wchar_t *sc1k, *sc1v, *sc2k, *sc2v, *sc3k, *sc3v, *sc4k, *sc4v;
-    const wchar_t *btnCopy, *btnOut, *footLeft, *ready, *running, *doneOk, *doneErr;
+    const wchar_t *btnCopy, *btnOut, *btnBmp, *footLeft, *ready, *running, *doneOk, *doneErr;
     const wchar_t *confirmInst, *confirmUninst, *welcome;
     const wchar_t *usbOff, *usbMsc, *usbSvc, *usbDrv, *usbDrvHint;
 } LangPack;
@@ -104,13 +108,15 @@ static const LangPack g_LP[2] = {
         L"Exibe OPENGATE_BOOT.BMP do SD (640x480 24-bit) ou logo TRIES PROJECT.",
         L"4. Simula\x00E7\x00E3o CT6 (15/15)", L"7 M\x00D3DULOS",
         L"Testa todas as 15 travas CT6 nos 7 m\x00F3dulos (Permanente + RAM).",
-        L"5. Instalar Driver USB (FX30)", L"EMBUTIDO",
-        L"Abre o instalador embutido j\x00E1 pronto em libusb-win32 (054C:0E0E / 0336).",
+        L"5. Instalar Driver USB", L"ZADIG",
+        L"Abre embutido em libusb-win32 (054C:0E0E / 0336).",
+        L"Restaurar USB (SD)", L"USBSTOR",
+        L"Remove Zadig e volta a ler o SD no Windows Explorer.",
         L"Focus Mag (5) >= 1,2 s", L"Open Gate 3:2 ON <-> 16:9 OFF",
         L"Bot\x00E3o do Meio (OK) >= 1,0 s", L"Atualiza tela (REFRESH LIVE VIEW)",
         L"Lixeira (4) >= 1,5 s", L"Arma SSD USB-C Slot 2 + SSD READY",
         L"Playback 3:2 (P29)", L"Sempre ativo p/ clipes 3840x2560",
-        L"Copiar log", L"Pasta out/",
+        L"Copiar log", L"Pasta out/", L"Criar BMP",
         L"CT6 \x00B7 15/15 travas",
         L"Pronto \x00B7 Aguardando comando",
         L"Executando...", L"Conclu\x00EDdo com sucesso", L"Finalizado com erro",
@@ -146,13 +152,15 @@ static const LangPack g_LP[2] = {
         L"Shows SD OPENGATE_BOOT.BMP (640x480 24-bit) or TRIES PROJECT logo.",
         L"4. CT6 Simulation (15/15)", L"7 MODULES",
         L"Runs all 15/15 CT6 safety checks locally on all 7 modules (Perm + RAM).",
-        L"5. Install USB Driver (FX30)", L"BUILT-IN",
-        L"Opens built-in driver tool pre-set to libusb-win32 (054C:0E0E / 0336).",
+        L"5. Install USB Driver", L"ZADIG",
+        L"Opens built-in tool pre-set to libusb-win32.",
+        L"Restore USB (SD)", L"USBSTOR",
+        L"Reverts Zadig so SD card shows in Explorer again.",
         L"Focus Mag (5) >= 1.2 s", L"Toggle Open Gate 3:2 ON <-> 16:9 OFF",
         L"Center Button (OK) >= 1.0 s", L"Refresh Live View instantly",
         L"Trash (4) >= 1.5 s", L"Arm USB-C SSD Slot 2 + SSD READY",
         L"3:2 Playback (P29)", L"Always active for 3840x2560 clips",
-        L"Copy log", L"Open out/",
+        L"Copy log", L"Open out/", L"Make BMP",
         L"CT6 \x00B7 15/15 guards",
         L"Ready \x00B7 Waiting for command",
         L"Running...", L"Completed successfully", L"Finished with error",
@@ -416,7 +424,7 @@ static void refresh_usb_labels(int st) {
 
 static void set_controls_visible(int vis) {
     int cmd = vis ? SW_SHOW : SW_HIDE;
-    for (int i = 0; i < 11; i++) if (g_btns[i]) ShowWindow(g_btns[i], cmd);
+    for (int i = 0; i < 13; i++) if (g_btns[i]) ShowWindow(g_btns[i], cmd);
     if (g_logEdit) ShowWindow(g_logEdit, cmd);
 }
 
@@ -433,7 +441,7 @@ static void apply_lang(int lang) {
     }
     refresh_usb_labels(g_usbState == 1 ? 1 : (g_usbState == 2 ? 2 : 0));
     InvalidateRect(g_hwnd, NULL, TRUE);
-    for (int i = 0; i < 11; i++) if (g_btns[i]) InvalidateRect(g_btns[i], NULL, TRUE);
+    for (int i = 0; i < 13; i++) if (g_btns[i]) InvalidateRect(g_btns[i], NULL, TRUE);
 }
 
 /* ---- Owner-drawn R36S buttons ---- */
@@ -456,17 +464,19 @@ static void draw_button(const DRAWITEMSTRUCT *dis) {
 
     SetBkMode(dc, TRANSPARENT);
 
-    if (id == ID_BTN_PT || id == ID_BTN_EN || id == ID_BTN_COPY || id == ID_BTN_OPENOUT || id == ID_TAB_PERM || id == ID_TAB_RAM) {
+    if (id == ID_BTN_PT || id == ID_BTN_EN || id == ID_BTN_COPY || id == ID_BTN_OPENOUT || id == ID_BTN_MAKEBMP || id == ID_TAB_PERM || id == ID_TAB_RAM) {
         int active = (id == ID_BTN_PT && g_lang == 0) || (id == ID_BTN_EN && g_lang == 1)
                   || (id == ID_TAB_PERM && g_tab == 0) || (id == ID_TAB_RAM && g_tab == 1);
         COLORREF bg = active ? (id == ID_TAB_RAM ? RGB(16, 62, 46) : RGB(30, 58, 95))
-                             : (pressed ? RGB(30, 41, 59) : RGB_PANEL2);
-        COLORREF bd = active ? (id == ID_TAB_RAM ? RGB_GREEN : RGB_ACCENT) : RGB_BORDER;
+                             : (id == ID_BTN_MAKEBMP ? RGB(45, 28, 72) : (pressed ? RGB(30, 41, 59) : RGB_PANEL2));
+        COLORREF bd = active ? (id == ID_TAB_RAM ? RGB_GREEN : RGB_ACCENT)
+                             : (id == ID_BTN_MAKEBMP ? RGB(168, 85, 247) : RGB_BORDER);
         draw_round_rect(dc, r, 8, bg, bd);
         SelectObject(dc, g_fTag);
-        SetTextColor(dc, active ? RGB(224, 242, 254) : RGB_MUTED);
+        SetTextColor(dc, (active || id == ID_BTN_MAKEBMP) ? RGB(238, 242, 255) : RGB_MUTED);
         const wchar_t *txt = (id == ID_BTN_PT) ? L"PT" : (id == ID_BTN_EN) ? L"EN"
                            : (id == ID_TAB_PERM) ? L->tabPerm : (id == ID_TAB_RAM) ? L->tabRam
+                           : (id == ID_BTN_MAKEBMP) ? L->btnBmp
                            : (id == ID_BTN_COPY) ? L->btnCopy : L->btnOut;
         DrawTextW(dc, txt, -1, &r, DT_CENTER | DT_VCENTER | DT_SINGLELINE);
         return;
@@ -480,12 +490,14 @@ static void draw_button(const DRAWITEMSTRUCT *dis) {
         else if (id == ID_BTN_UNINSTALL) { stripe = RGB_AMBER;  title = L->r3t; tag = L->r3tag; desc = L->r3d; }
         else if (id == ID_BTN_SELFTEST)  { stripe = RGB(168, 85, 247); title = L->r4t; tag = L->r4tag; desc = L->r4d; }
         else if (id == ID_BTN_DRIVER)    { stripe = RGB_ACCENT; title = L->b5t; tag = L->b5tag; desc = L->b5d; }
+        else if (id == ID_BTN_REVERTDRV) { stripe = RGB_GREEN;  title = L->b6t; tag = L->b6tag; desc = L->b6d; }
     } else {
         if (id == ID_BTN_PREFLIGHT)      { stripe = RGB_GREEN;  title = L->b1t; tag = L->b1tag; desc = L->b1d; }
         else if (id == ID_BTN_INSTALL)   { stripe = RGB_AMBER;  title = L->b2t; tag = L->b2tag; desc = L->b2d; }
         else if (id == ID_BTN_UNINSTALL) { stripe = RGB_RED;    title = L->b3t; tag = L->b3tag; desc = L->b3d; }
         else if (id == ID_BTN_SELFTEST)  { stripe = RGB_SLATE;  title = L->b4t; tag = L->b4tag; desc = L->b4d; }
         else if (id == ID_BTN_DRIVER)    { stripe = RGB_ACCENT; title = L->b5t; tag = L->b5tag; desc = L->b5d; }
+        else if (id == ID_BTN_REVERTDRV) { stripe = RGB_GREEN;  title = L->b6t; tag = L->b6tag; desc = L->b6d; }
     }
 
     draw_round_rect(dc, r, 10, pressed ? RGB_PANEL2 : RGB_PANEL, disabled ? RGB(25, 32, 44) : RGB_BORDER);
@@ -494,18 +506,21 @@ static void draw_button(const DRAWITEMSTRUCT *dis) {
     FillRect(dc, &bar, sb);
     DeleteObject(sb);
 
-    RECT rt = { r.left + 16, r.top + 10, r.right - 98, r.top + 32 };
-    SelectObject(dc, g_fBtn);
+    int compact = (r.right - r.left < 220);
+    RECT rt = { r.left + 14, r.top + 9, compact ? (r.right - 8) : (r.right - 98), r.top + 30 };
+    SelectObject(dc, compact ? g_fTag : g_fBtn);
     SetTextColor(dc, disabled ? RGB_MUTED : RGB_TEXT);
-    DrawTextW(dc, title, -1, &rt, DT_LEFT | DT_VCENTER | DT_SINGLELINE);
+    DrawTextW(dc, title, -1, &rt, DT_LEFT | DT_VCENTER | DT_SINGLELINE | DT_END_ELLIPSIS);
 
-    RECT rtag = { r.right - 96, r.top + 11, r.right - 10, r.top + 30 };
-    draw_round_rect(dc, rtag, 6, RGB_PANEL2, RGB_BORDER);
-    SelectObject(dc, g_fTag);
-    SetTextColor(dc, RGB_MUTED);
-    DrawTextW(dc, tag, -1, &rtag, DT_CENTER | DT_VCENTER | DT_SINGLELINE);
+    if (!compact) {
+        RECT rtag = { r.right - 96, r.top + 11, r.right - 10, r.top + 30 };
+        draw_round_rect(dc, rtag, 6, RGB_PANEL2, RGB_BORDER);
+        SelectObject(dc, g_fTag);
+        SetTextColor(dc, RGB_MUTED);
+        DrawTextW(dc, tag, -1, &rtag, DT_CENTER | DT_VCENTER | DT_SINGLELINE);
+    }
 
-    RECT rd = { r.left + 16, r.top + 36, r.right - 12, r.bottom - 8 };
+    RECT rd = { r.left + 14, r.top + 32, r.right - 10, r.bottom - 6 };
     SelectObject(dc, g_fSmall);
     SetTextColor(dc, RGB_MUTED);
     DrawTextW(dc, desc, -1, &rd, DT_LEFT | DT_WORDBREAK);
@@ -674,9 +689,11 @@ static LRESULT CALLBACK wnd_proc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
         g_btns[1]  = CreateWindowW(L"BUTTON", L"", bs, 20, 191, 366, 75, hwnd, (HMENU)ID_BTN_INSTALL,   NULL, NULL);
         g_btns[2]  = CreateWindowW(L"BUTTON", L"", bs, 20, 274, 366, 75, hwnd, (HMENU)ID_BTN_UNINSTALL, NULL, NULL);
         g_btns[3]  = CreateWindowW(L"BUTTON", L"", bs, 20, 357, 366, 75, hwnd, (HMENU)ID_BTN_SELFTEST,  NULL, NULL);
-        g_btns[8]  = CreateWindowW(L"BUTTON", L"", bs, 20, 440, 366, 75, hwnd, (HMENU)ID_BTN_DRIVER,    NULL, NULL);
+        g_btns[8]  = CreateWindowW(L"BUTTON", L"", bs, 20,  440, 179, 75, hwnd, (HMENU)ID_BTN_DRIVER,    NULL, NULL);
+        g_btns[12] = CreateWindowW(L"BUTTON", L"", bs, 207, 440, 179, 75, hwnd, (HMENU)ID_BTN_REVERTDRV, NULL, NULL);
         g_btns[4]  = CreateWindowW(L"BUTTON", L"", bs, 560, 18, 42, 28, hwnd, (HMENU)ID_BTN_PT,         NULL, NULL);
         g_btns[5]  = CreateWindowW(L"BUTTON", L"", bs, 606, 18, 42, 28, hwnd, (HMENU)ID_BTN_EN,         NULL, NULL);
+        g_btns[11] = CreateWindowW(L"BUTTON", L"", bs, 678, 241, 82, 26, hwnd, (HMENU)ID_BTN_MAKEBMP,   NULL, NULL);
         g_btns[6]  = CreateWindowW(L"BUTTON", L"", bs, 766, 241, 78, 26, hwnd, (HMENU)ID_BTN_COPY,      NULL, NULL);
         g_btns[7]  = CreateWindowW(L"BUTTON", L"", bs, 850, 241, 82, 26, hwnd, (HMENU)ID_BTN_OPENOUT,   NULL, NULL);
 
@@ -738,7 +755,60 @@ static LRESULT CALLBACK wnd_proc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
         if (id == ID_BTN_EN) { apply_lang(1); return 0; }
         if (id == ID_TAB_PERM || id == ID_TAB_RAM) {
             g_tab = (id == ID_TAB_RAM) ? 1 : 0;
-            for (int i = 0; i < 11; i++) if (g_btns[i]) InvalidateRect(g_btns[i], NULL, TRUE);
+            for (int i = 0; i < 13; i++) if (g_btns[i]) InvalidateRect(g_btns[i], NULL, TRUE);
+            return 0;
+        }
+        if (id == ID_BTN_REVERTDRV) {
+            wchar_t psArgs[1024];
+            _snwprintf(psArgs, 1024, L"-NoProfile -ExecutionPolicy Bypass -File \"%ls\\revert_driver.ps1\"", g_workDir);
+            ShellExecuteW(hwnd, L"runas", L"powershell.exe", psArgs, g_workDir, SW_SHOWNORMAL);
+            log_append_w(g_lang == 0
+                ? L"\r\n[USB RESTORE] Restaurando driver padrao USBSTOR da FX30 (aceite o aviso de Administrador).\r\n"
+                  L"Em 3 segundos o cartao SD voltara a aparecer no Windows Explorer (ou desplugue/replugue o cabo).\r\n"
+                : L"\r\n[USB RESTORE] Restoring stock Windows USBSTOR driver for FX30 (approve UAC prompt).\r\n"
+                  L"Your SD card will reappear in Windows Explorer in ~3s (or unplug/replug USB).\r\n");
+            return 0;
+        }
+        if (id == ID_BTN_MAKEBMP) {
+            wchar_t srcFile[MAX_PATH] = L"", dstFile[MAX_PATH] = L"OPENGATE_BOOT.BMP";
+            OPENFILENAMEW ofn;
+            memset(&ofn, 0, sizeof(ofn));
+            ofn.lStructSize = sizeof(ofn);
+            ofn.hwndOwner = hwnd;
+            ofn.lpstrFilter = L"Images (*.png;*.jpg;*.jpeg;*.bmp)\0*.png;*.jpg;*.jpeg;*.bmp\0All Files (*.*)\0*.*\0";
+            ofn.lpstrFile = srcFile;
+            ofn.nMaxFile = MAX_PATH;
+            ofn.lpstrTitle = g_lang == 0 ? L"Escolha a imagem para o Boot Splash (PNG/JPG/BMP)" : L"Select image for Boot Splash (PNG/JPG/BMP)";
+            ofn.Flags = OFN_FILEMUSTEXIST | OFN_PATHMUSTEXIST;
+            if (!GetOpenFileNameW(&ofn)) return 0;
+
+            OPENFILENAMEW sfn;
+            memset(&sfn, 0, sizeof(sfn));
+            sfn.lStructSize = sizeof(sfn);
+            sfn.hwndOwner = hwnd;
+            sfn.lpstrFilter = L"FX30 Boot Splash (OPENGATE_BOOT.BMP)\0*.bmp\0";
+            sfn.lpstrFile = dstFile;
+            sfn.nMaxFile = MAX_PATH;
+            sfn.lpstrDefExt = L"bmp";
+            sfn.lpstrTitle = g_lang == 0 ? L"Salvar OPENGATE_BOOT.BMP (escolha a raiz do cartao SD)" : L"Save OPENGATE_BOOT.BMP (pick your SD card root)";
+            sfn.Flags = OFN_OVERWRITEPROMPT | OFN_PATHMUSTEXIST;
+            if (!GetSaveFileNameW(&sfn)) return 0;
+
+            wchar_t cmd[1600];
+            _snwprintf(cmd, 1600,
+                L"powershell -NoProfile -ExecutionPolicy Bypass -File \"%ls\\make_splash.ps1\" -Src \"%ls\" -Dst \"%ls\"",
+                g_workDir, srcFile, dstFile);
+            DWORD rc = 1;
+            run_cmd_stream(cmd, &rc);
+            if (rc == 0) {
+                log_append_w(g_lang == 0
+                    ? L"[SPLASH] OPENGATE_BOOT.BMP (640x480 24-bit) criado com sucesso! Coloque na raiz do cartao SD da FX30.\r\n"
+                    : L"[SPLASH] OPENGATE_BOOT.BMP (640x480 24-bit) created! Place it on your FX30 SD card root.\r\n");
+            } else {
+                log_append_w(g_lang == 0
+                    ? L"[SPLASH] Erro ao converter imagem.\r\n"
+                    : L"[SPLASH] Failed to convert image.\r\n");
+            }
             return 0;
         }
         if (id == ID_BTN_COPY) {

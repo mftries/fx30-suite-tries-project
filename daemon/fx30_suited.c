@@ -867,7 +867,10 @@ int main(int argc, char **argv) {
                 char lb[280]; snprintf(lb, sizeof(lb), "TOGGLE_C5 og=%d cp=(%s) mp=(%s)", og_active, d_cp, d_mp);
                 write_boot_status(lb); log_msg(lb);
                 show_osd_toast(&im, og_active ? "OPEN GATE 3:2 ON" : "OPEN GATE 16:9 OFF",
-                               og_active ? 0x0F0Fu : 0x49FFu, 1400);
+                               og_active ? 0x0F0Fu : 0x49FFu, 900);
+                int rc_r = refresh_liveview_play_cycle(&u, &im);
+                char rlb[96]; snprintf(rlb, sizeof(rlb), "AUTO_REFRESH_C5 rc=%d", rc_r);
+                log_msg(rlb);
             } else {
                 char lb[280]; snprintf(lb, sizeof(lb), "TOGGLE_C5_ERR next=%d cp=(%s) mp=(%s)", next_og, d_cp, d_mp);
                 write_boot_status(lb); log_msg(lb);
