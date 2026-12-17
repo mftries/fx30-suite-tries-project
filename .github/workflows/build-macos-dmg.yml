@@ -134,7 +134,8 @@ jobs:
           /tmp/test_venv/bin/python "$RES/mac_server.py" --port 18432 &
           SPID=$!
           sleep 1.5
-          curl -sf http://127.0.0.1:18432/api/status | grep -q '"running"'
+          curl -sf http://127.0.0.1:18432/api/job | grep -q '"running"'
+          curl -sf http://127.0.0.1:18432/api/status | grep -q '"state"'
           curl -sf http://127.0.0.1:18432/ | grep -q 'TRIES PROJECT'
           kill "$SPID" || true
           echo "HTTP smoke test PASS!"
