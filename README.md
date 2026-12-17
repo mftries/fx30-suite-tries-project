@@ -10,7 +10,7 @@ Reversible permanent suite for the **Sony ILME-FX30 (Firmware 6.01)** with a sta
 
 - **Two modes inside one app (`Permanent Suite` & `RAM-Only`):**
   - **Permanent Suite tab:** Pre-flight/Update, Install (503 B in-place), Uninstall (factory stock), 6-module CT6 Simulation, and built-in USB Driver helper.
-  - **RAM-Only tab (Zero Flash Writes):** apply **Open Gate 3:2 3.8K**, **3:2 Playback (P29)**, or **USB-C 3.0 SSD (Slot 2)** purely in RAM — zero writes to `/usr` or `/setting`, rebooting restores 100% factory stock!
+  - **RAM-Only tab (Zero Flash Writes):** apply **Open Gate 3:2 3.8K**, **3:2 Playback (P29)**, **USB-C 3.0 SSD (Slot 2)**, or **Custom Boot Splash (`OPENGATE_BOOT.BMP` 640×480 24-bit on SD / built-in TRIES PROJECT logo)** purely in RAM — zero writes to `/usr` or `/setting`, rebooting restores 100% factory stock!
 - **Open Gate 3:2 3.8K (`3840×2560`) on boot** — 100% RAM patches (`L5 + L16 + L19 + S16`), **zero 5.7K/NVRAM writes**.
 - **In-Camera 3:2 Playback (`P29` / `avdec8k_fx30_v1`)** — uses the A7 IV `7690×4320` decoder channel in RAM so `3840×2560` Open Gate clips play directly on the FX30 LCD (always active on boot, even when Open Gate is toggled OFF).
 - **Live Open Gate ON/OFF Toggle** — hold **Focus Mag (button 5 / C5) ≥ 1.2 s** to switch between `OPEN GATE 3:2 ON` and `OPEN GATE 16:9 OFF` (saved persistently in `/setting/fx30_og_mode.dat`).

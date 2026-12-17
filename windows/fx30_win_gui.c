@@ -72,6 +72,7 @@ typedef struct {
     const wchar_t *r1t, *r1tag, *r1d;
     const wchar_t *r2t, *r2tag, *r2d;
     const wchar_t *r3t, *r3tag, *r3d;
+    const wchar_t *r4t, *r4tag, *r4d;
     const wchar_t *b4t, *b4tag, *b4d;
     const wchar_t *b5t, *b5tag, *b5d;
     const wchar_t *sc1k, *sc1v, *sc2k, *sc2v, *sc3k, *sc3v, *sc4k, *sc4v;
@@ -99,8 +100,10 @@ static const LangPack g_LP[2] = {
         L"Aplica decodificador 3:2 da A7 IV s\x00F3 em RAM (zero flash; reiniciar desfaz).",
         L"3. SSD USB-C Slot 2 (RAM)", L"100% RAM",
         L"Arma USB-C 3.0 Host + Slot 2 (/dev/sda) s\x00F3 em RAM (zero flash).",
-        L"4. Simula\x00E7\x00E3o CT6 (15/15)", L"6 M\x00D3DULOS",
-        L"Testa todas as 15 travas CT6 nos 6 m\x00F3dulos (Permanente + RAM).",
+        L"4. Boot Splash Personalizado (RAM)", L"100% RAM",
+        L"Exibe OPENGATE_BOOT.BMP do SD (640x480 24-bit) ou logo TRIES PROJECT.",
+        L"4. Simula\x00E7\x00E3o CT6 (15/15)", L"7 M\x00D3DULOS",
+        L"Testa todas as 15 travas CT6 nos 7 m\x00F3dulos (Permanente + RAM).",
         L"5. Instalar Driver USB (FX30)", L"EMBUTIDO",
         L"Abre o instalador embutido j\x00E1 pronto em libusb-win32 (054C:0E0E / 0336).",
         L"Focus Mag (5) >= 1,2 s", L"Open Gate 3:2 ON <-> 16:9 OFF",
@@ -139,8 +142,10 @@ static const LangPack g_LP[2] = {
         L"Applies A7 IV 3:2 decoder in RAM only (zero flash; reboot restores).",
         L"3. USB-C SSD Slot 2 (RAM)", L"100% RAM",
         L"Arms USB-C 3.0 Host + Slot 2 (/dev/sda) in RAM only (zero flash).",
-        L"4. CT6 Simulation (15/15)", L"6 MODULES",
-        L"Runs all 15/15 CT6 safety checks locally on all 6 modules (Perm + RAM).",
+        L"4. Custom Boot Splash (RAM)", L"100% RAM",
+        L"Shows SD OPENGATE_BOOT.BMP (640x480 24-bit) or TRIES PROJECT logo.",
+        L"4. CT6 Simulation (15/15)", L"7 MODULES",
+        L"Runs all 15/15 CT6 safety checks locally on all 7 modules (Perm + RAM).",
         L"5. Install USB Driver (FX30)", L"BUILT-IN",
         L"Opens built-in driver tool pre-set to libusb-win32 (054C:0E0E / 0336).",
         L"Focus Mag (5) >= 1.2 s", L"Toggle Open Gate 3:2 ON <-> 16:9 OFF",
@@ -335,9 +340,9 @@ static DWORD WINAPI job_thread(LPVOID param) {
     int tab = (packed >> 16) & 0xFF;
     DWORD rc = 0;
     wchar_t cmd[1200];
-    if (action == ID_BTN_SELFTEST) {
-        const wchar_t *modes[6] = { L"preflight", L"install", L"uninstall", L"ram_og38", L"ram_pb32", L"ram_ssd" };
-        for (int i = 0; i < 6; i++) {
+    if (tab == 0 && action == ID_BTN_SELFTEST) {
+        const wchar_t *modes[7] = { L"preflight", L"install", L"uninstall", L"ram_og38", L"ram_pb32", L"ram_ssd", L"ram_splash" };
+        for (int i = 0; i < 7; i++) {
             _snwprintf(cmd, 1200, L"\"%ls\\runtime\\python.exe\" -u \"%ls\\suite_runner.py\" --mode %ls --selftest",
                        g_workDir, g_workDir, modes[i]);
             run_cmd_stream(cmd, &rc);
@@ -347,7 +352,8 @@ static DWORD WINAPI job_thread(LPVOID param) {
         const wchar_t *m = L"preflight";
         if (tab == 1) {
             m = (action == ID_BTN_PREFLIGHT) ? L"ram_og38"
-              : (action == ID_BTN_INSTALL)   ? L"ram_pb32" : L"ram_ssd";
+              : (action == ID_BTN_INSTALL)   ? L"ram_pb32"
+              : (action == ID_BTN_UNINSTALL) ? L"ram_ssd" : L"ram_splash";
         } else {
             m = (action == ID_BTN_PREFLIGHT) ? L"preflight"
               : (action == ID_BTN_INSTALL)   ? L"install" : L"uninstall";
@@ -472,7 +478,7 @@ static void draw_button(const DRAWITEMSTRUCT *dis) {
         if (id == ID_BTN_PREFLIGHT)      { stripe = RGB_GREEN;  title = L->r1t; tag = L->r1tag; desc = L->r1d; }
         else if (id == ID_BTN_INSTALL)   { stripe = RGB_ACCENT; title = L->r2t; tag = L->r2tag; desc = L->r2d; }
         else if (id == ID_BTN_UNINSTALL) { stripe = RGB_AMBER;  title = L->r3t; tag = L->r3tag; desc = L->r3d; }
-        else if (id == ID_BTN_SELFTEST)  { stripe = RGB_SLATE;  title = L->b4t; tag = L->b4tag; desc = L->b4d; }
+        else if (id == ID_BTN_SELFTEST)  { stripe = RGB(168, 85, 247); title = L->r4t; tag = L->r4tag; desc = L->r4d; }
         else if (id == ID_BTN_DRIVER)    { stripe = RGB_ACCENT; title = L->b5t; tag = L->b5tag; desc = L->b5d; }
     } else {
         if (id == ID_BTN_PREFLIGHT)      { stripe = RGB_GREEN;  title = L->b1t; tag = L->b1tag; desc = L->b1d; }
