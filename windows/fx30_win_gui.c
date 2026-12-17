@@ -15,6 +15,8 @@
 #define ID_BTN_UNINSTALL  103
 #define ID_BTN_SELFTEST   104
 #define ID_BTN_DRIVER     110
+#define ID_TAB_PERM       111
+#define ID_TAB_RAM        112
 #define ID_BTN_PT         105
 #define ID_BTN_EN         106
 #define ID_BTN_COPY       107
@@ -46,11 +48,12 @@
 /* ---- App state ---- */
 static HWND g_hwnd = NULL;
 static HWND g_logEdit = NULL;
-static HWND g_btns[9];
+static HWND g_btns[11];
 static HFONT g_fTitle, g_fSub, g_fBtn, g_fSmall, g_fMono, g_fIntro, g_fTag;
 static HBRUSH g_brBg, g_brLog;
 
 static int g_lang = 0; /* 0 = PT, 1 = EN */
+static int g_tab  = 0; /* 0 = Permanent Suite, 1 = RAM-Only */
 static int g_intro = 1;
 static int g_introTick = 0;
 static volatile LONG g_busy = 0;
@@ -62,10 +65,13 @@ static wchar_t g_workDir[MAX_PATH] = L"";
 
 /* ---- Strings (PT / EN) ---- */
 typedef struct {
-    const wchar_t *appTitle, *appSub, *menuHdr, *scHdr;
+    const wchar_t *appTitle, *appSub, *tabPerm, *tabRam, *scHdr;
     const wchar_t *b1t, *b1tag, *b1d;
     const wchar_t *b2t, *b2tag, *b2d;
     const wchar_t *b3t, *b3tag, *b3d;
+    const wchar_t *r1t, *r1tag, *r1d;
+    const wchar_t *r2t, *r2tag, *r2d;
+    const wchar_t *r3t, *r3tag, *r3d;
     const wchar_t *b4t, *b4tag, *b4d;
     const wchar_t *b5t, *b5tag, *b5d;
     const wchar_t *sc1k, *sc1v, *sc2k, *sc2v, *sc3k, *sc3v, *sc4k, *sc4v;
@@ -78,7 +84,8 @@ static const LangPack g_LP[2] = {
     {
         L"Su\x00EDte Permanente \x00B7 Windows",
         L"Open Gate 3:2 3.8K + Playback 3:2 (P29) + SSD USB-C Slot 2",
-        L"MENU DA SU\x00CDTE (IGUAL AO R36S)",
+        L"Su\x00EDte Permanente",
+        L"Modo RAM (Sem Instalar)",
         L"ATALHOS ATIVOS NA FX30 AP\x00D3S INSTALAR",
         L"1. Pr\x00E9-voo / Atualizar Su\x00EDte", L"ZERO /usr",
         L"Atualiza /setting/fx30_suited, valida 6/6 (P29) e l\x00EA fx30_boot.log.",
@@ -86,8 +93,14 @@ static const LangPack g_LP[2] = {
         L"Grava /setting/fx30_suited + 1 linha em startBTCore.sh. Bateria > 70%.",
         L"3. Desinstalar (Voltar de F\x00E1brica)", L"REVERS\x00CDVEL",
         L"Restaura os 503 B originais de startBTCore.sh e remove fx30_suited.",
-        L"4. Simula\x00E7\x00E3o CT6 (15/15)", L"SEM C\x00C2MERA",
-        L"Testa todas as 15 travas de seguran\x00E7a CT6 nos 3 m\x00F3dulos localmente.",
+        L"1. Open Gate 3:2 3.8K (RAM)", L"100% RAM",
+        L"Aplica Open Gate 3840x2560 s\x00F3 em RAM (zero flash; reiniciar desfaz).",
+        L"2. Playback 3:2 P29 (RAM)", L"100% RAM",
+        L"Aplica decodificador 3:2 da A7 IV s\x00F3 em RAM (zero flash; reiniciar desfaz).",
+        L"3. SSD USB-C Slot 2 (RAM)", L"100% RAM",
+        L"Arma USB-C 3.0 Host + Slot 2 (/dev/sda) s\x00F3 em RAM (zero flash).",
+        L"4. Simula\x00E7\x00E3o CT6 (15/15)", L"6 M\x00D3DULOS",
+        L"Testa todas as 15 travas CT6 nos 6 m\x00F3dulos (Permanente + RAM).",
         L"5. Instalar Driver USB (FX30)", L"EMBUTIDO",
         L"Abre o instalador embutido j\x00E1 pronto em libusb-win32 (054C:0E0E / 0336).",
         L"Focus Mag (5) >= 1,2 s", L"Open Gate 3:2 ON <-> 16:9 OFF",
@@ -111,7 +124,8 @@ static const LangPack g_LP[2] = {
     {
         L"Permanent Suite \x00B7 Windows",
         L"3:2 3.8K Open Gate + 3:2 Playback (P29) + USB-C SSD Slot 2",
-        L"SUITE MENU (R36S LAYOUT)",
+        L"Permanent Suite",
+        L"RAM-Only (No Install)",
         L"ACTIVE FX30 SHORTCUTS AFTER INSTALL",
         L"1. Pre-flight / Update Suite", L"ZERO /usr",
         L"Updates /setting/fx30_suited, checks 6/6 (P29) and reads fx30_boot.log.",
@@ -119,8 +133,14 @@ static const LangPack g_LP[2] = {
         L"Writes /setting/fx30_suited + 1 line in startBTCore.sh. Battery > 70%.",
         L"3. Uninstall (Factory Stock)", L"REVERSIBLE",
         L"Restores exact 503 B factory startBTCore.sh and removes fx30_suited.",
-        L"4. CT6 Simulation (15/15)", L"NO CAMERA",
-        L"Runs all 15/15 CT6 safety checks locally on all 3 modules.",
+        L"1. Open Gate 3:2 3.8K (RAM)", L"100% RAM",
+        L"Applies 3840x2560 Open Gate in RAM only (zero flash; reboot restores).",
+        L"2. 3:2 Playback P29 (RAM)", L"100% RAM",
+        L"Applies A7 IV 3:2 decoder in RAM only (zero flash; reboot restores).",
+        L"3. USB-C SSD Slot 2 (RAM)", L"100% RAM",
+        L"Arms USB-C 3.0 Host + Slot 2 (/dev/sda) in RAM only (zero flash).",
+        L"4. CT6 Simulation (15/15)", L"6 MODULES",
+        L"Runs all 15/15 CT6 safety checks locally on all 6 modules (Perm + RAM).",
         L"5. Install USB Driver (FX30)", L"BUILT-IN",
         L"Opens built-in driver tool pre-set to libusb-win32 (054C:0E0E / 0336).",
         L"Focus Mag (5) >= 1.2 s", L"Toggle Open Gate 3:2 ON <-> 16:9 OFF",
@@ -310,20 +330,28 @@ static void run_cmd_stream(const wchar_t *cmdLine, DWORD *outExit) {
 }
 
 static DWORD WINAPI job_thread(LPVOID param) {
-    int action = (int)(intptr_t)param;
+    int packed = (int)(intptr_t)param;
+    int action = packed & 0xFFFF;
+    int tab = (packed >> 16) & 0xFF;
     DWORD rc = 0;
     wchar_t cmd[1200];
     if (action == ID_BTN_SELFTEST) {
-        const wchar_t *modes[3] = { L"preflight", L"install", L"uninstall" };
-        for (int i = 0; i < 3; i++) {
+        const wchar_t *modes[6] = { L"preflight", L"install", L"uninstall", L"ram_og38", L"ram_pb32", L"ram_ssd" };
+        for (int i = 0; i < 6; i++) {
             _snwprintf(cmd, 1200, L"\"%ls\\runtime\\python.exe\" -u \"%ls\\suite_runner.py\" --mode %ls --selftest",
                        g_workDir, g_workDir, modes[i]);
             run_cmd_stream(cmd, &rc);
             if (rc != 0) break;
         }
     } else {
-        const wchar_t *m = (action == ID_BTN_PREFLIGHT) ? L"preflight"
-                         : (action == ID_BTN_INSTALL)   ? L"install" : L"uninstall";
+        const wchar_t *m = L"preflight";
+        if (tab == 1) {
+            m = (action == ID_BTN_PREFLIGHT) ? L"ram_og38"
+              : (action == ID_BTN_INSTALL)   ? L"ram_pb32" : L"ram_ssd";
+        } else {
+            m = (action == ID_BTN_PREFLIGHT) ? L"preflight"
+              : (action == ID_BTN_INSTALL)   ? L"install" : L"uninstall";
+        }
         _snwprintf(cmd, 1200, L"\"%ls\\runtime\\python.exe\" -u \"%ls\\suite_runner.py\" --mode %ls --go",
                    g_workDir, g_workDir, m);
         run_cmd_stream(cmd, &rc);
@@ -382,7 +410,7 @@ static void refresh_usb_labels(int st) {
 
 static void set_controls_visible(int vis) {
     int cmd = vis ? SW_SHOW : SW_HIDE;
-    for (int i = 0; i < 9; i++) if (g_btns[i]) ShowWindow(g_btns[i], cmd);
+    for (int i = 0; i < 11; i++) if (g_btns[i]) ShowWindow(g_btns[i], cmd);
     if (g_logEdit) ShowWindow(g_logEdit, cmd);
 }
 
@@ -399,7 +427,7 @@ static void apply_lang(int lang) {
     }
     refresh_usb_labels(g_usbState == 1 ? 1 : (g_usbState == 2 ? 2 : 0));
     InvalidateRect(g_hwnd, NULL, TRUE);
-    for (int i = 0; i < 9; i++) if (g_btns[i]) InvalidateRect(g_btns[i], NULL, TRUE);
+    for (int i = 0; i < 11; i++) if (g_btns[i]) InvalidateRect(g_btns[i], NULL, TRUE);
 }
 
 /* ---- Owner-drawn R36S buttons ---- */
@@ -422,14 +450,17 @@ static void draw_button(const DRAWITEMSTRUCT *dis) {
 
     SetBkMode(dc, TRANSPARENT);
 
-    if (id == ID_BTN_PT || id == ID_BTN_EN || id == ID_BTN_COPY || id == ID_BTN_OPENOUT) {
-        int active = (id == ID_BTN_PT && g_lang == 0) || (id == ID_BTN_EN && g_lang == 1);
-        COLORREF bg = active ? RGB(30, 58, 95) : (pressed ? RGB(30, 41, 59) : RGB_PANEL2);
-        COLORREF bd = active ? RGB_ACCENT : RGB_BORDER;
+    if (id == ID_BTN_PT || id == ID_BTN_EN || id == ID_BTN_COPY || id == ID_BTN_OPENOUT || id == ID_TAB_PERM || id == ID_TAB_RAM) {
+        int active = (id == ID_BTN_PT && g_lang == 0) || (id == ID_BTN_EN && g_lang == 1)
+                  || (id == ID_TAB_PERM && g_tab == 0) || (id == ID_TAB_RAM && g_tab == 1);
+        COLORREF bg = active ? (id == ID_TAB_RAM ? RGB(16, 62, 46) : RGB(30, 58, 95))
+                             : (pressed ? RGB(30, 41, 59) : RGB_PANEL2);
+        COLORREF bd = active ? (id == ID_TAB_RAM ? RGB_GREEN : RGB_ACCENT) : RGB_BORDER;
         draw_round_rect(dc, r, 8, bg, bd);
         SelectObject(dc, g_fTag);
-        SetTextColor(dc, active ? RGB(224, 242, 254) : RGB_TEXT);
+        SetTextColor(dc, active ? RGB(224, 242, 254) : RGB_MUTED);
         const wchar_t *txt = (id == ID_BTN_PT) ? L"PT" : (id == ID_BTN_EN) ? L"EN"
+                           : (id == ID_TAB_PERM) ? L->tabPerm : (id == ID_TAB_RAM) ? L->tabRam
                            : (id == ID_BTN_COPY) ? L->btnCopy : L->btnOut;
         DrawTextW(dc, txt, -1, &r, DT_CENTER | DT_VCENTER | DT_SINGLELINE);
         return;
@@ -437,11 +468,19 @@ static void draw_button(const DRAWITEMSTRUCT *dis) {
 
     COLORREF stripe = RGB_ACCENT;
     const wchar_t *title = L"", *tag = L"", *desc = L"";
-    if (id == ID_BTN_PREFLIGHT) { stripe = RGB_GREEN; title = L->b1t; tag = L->b1tag; desc = L->b1d; }
-    else if (id == ID_BTN_INSTALL) { stripe = RGB_AMBER; title = L->b2t; tag = L->b2tag; desc = L->b2d; }
-    else if (id == ID_BTN_UNINSTALL) { stripe = RGB_RED; title = L->b3t; tag = L->b3tag; desc = L->b3d; }
-    else if (id == ID_BTN_SELFTEST) { stripe = RGB_SLATE; title = L->b4t; tag = L->b4tag; desc = L->b4d; }
-    else if (id == ID_BTN_DRIVER) { stripe = RGB_ACCENT; title = L->b5t; tag = L->b5tag; desc = L->b5d; }
+    if (g_tab == 1) {
+        if (id == ID_BTN_PREFLIGHT)      { stripe = RGB_GREEN;  title = L->r1t; tag = L->r1tag; desc = L->r1d; }
+        else if (id == ID_BTN_INSTALL)   { stripe = RGB_ACCENT; title = L->r2t; tag = L->r2tag; desc = L->r2d; }
+        else if (id == ID_BTN_UNINSTALL) { stripe = RGB_AMBER;  title = L->r3t; tag = L->r3tag; desc = L->r3d; }
+        else if (id == ID_BTN_SELFTEST)  { stripe = RGB_SLATE;  title = L->b4t; tag = L->b4tag; desc = L->b4d; }
+        else if (id == ID_BTN_DRIVER)    { stripe = RGB_ACCENT; title = L->b5t; tag = L->b5tag; desc = L->b5d; }
+    } else {
+        if (id == ID_BTN_PREFLIGHT)      { stripe = RGB_GREEN;  title = L->b1t; tag = L->b1tag; desc = L->b1d; }
+        else if (id == ID_BTN_INSTALL)   { stripe = RGB_AMBER;  title = L->b2t; tag = L->b2tag; desc = L->b2d; }
+        else if (id == ID_BTN_UNINSTALL) { stripe = RGB_RED;    title = L->b3t; tag = L->b3tag; desc = L->b3d; }
+        else if (id == ID_BTN_SELFTEST)  { stripe = RGB_SLATE;  title = L->b4t; tag = L->b4tag; desc = L->b4d; }
+        else if (id == ID_BTN_DRIVER)    { stripe = RGB_ACCENT; title = L->b5t; tag = L->b5tag; desc = L->b5d; }
+    }
 
     draw_round_rect(dc, r, 10, pressed ? RGB_PANEL2 : RGB_PANEL, disabled ? RGB(25, 32, 44) : RGB_BORDER);
     RECT bar = { r.left + 1, r.top + 6, r.left + 6, r.bottom - 6 };
@@ -545,10 +584,7 @@ static void paint_window(HWND hwnd) {
     SelectObject(dc, g_fTag); SetTextColor(dc, g_usbState == 1 ? RGB(187, 247, 208) : (g_usbState == 2 ? RGB(253, 230, 138) : RGB_TEXT));
     DrawTextW(dc, g_usbText, -1, &rpt, DT_LEFT | DT_VCENTER | DT_SINGLELINE | DT_END_ELLIPSIS);
 
-    /* Left column header */
-    RECT rl1 = { 20, 78, 380, 96 };
-    SelectObject(dc, g_fTag); SetTextColor(dc, RGB_MUTED);
-    DrawTextW(dc, L->menuHdr, -1, &rl1, DT_LEFT | DT_SINGLELINE);
+    /* Left column tabs sit at y=74..102 */
 
     /* Optional Zadig driver hint box under buttons */
     if (g_usbHint[0]) {
@@ -626,15 +662,17 @@ static LRESULT CALLBACK wnd_proc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
         g_fIntro = CreateFontW(-28, 0, 0, 0, FW_BOLD, 0, 0, 0, DEFAULT_CHARSET, 0, 0, CLEARTYPE_QUALITY, 0, L"Segoe UI");
 
         DWORD bs = WS_CHILD | BS_OWNERDRAW;
-        g_btns[0] = CreateWindowW(L"BUTTON", L"", bs, 20, 102, 366, 76, hwnd, (HMENU)ID_BTN_PREFLIGHT, NULL, NULL);
-        g_btns[1] = CreateWindowW(L"BUTTON", L"", bs, 20, 186, 366, 76, hwnd, (HMENU)ID_BTN_INSTALL,   NULL, NULL);
-        g_btns[2] = CreateWindowW(L"BUTTON", L"", bs, 20, 270, 366, 76, hwnd, (HMENU)ID_BTN_UNINSTALL, NULL, NULL);
-        g_btns[3] = CreateWindowW(L"BUTTON", L"", bs, 20, 354, 366, 76, hwnd, (HMENU)ID_BTN_SELFTEST,  NULL, NULL);
-        g_btns[8] = CreateWindowW(L"BUTTON", L"", bs, 20, 438, 366, 76, hwnd, (HMENU)ID_BTN_DRIVER,    NULL, NULL);
-        g_btns[4] = CreateWindowW(L"BUTTON", L"", bs, 560, 18, 42, 28, hwnd, (HMENU)ID_BTN_PT,         NULL, NULL);
-        g_btns[5] = CreateWindowW(L"BUTTON", L"", bs, 606, 18, 42, 28, hwnd, (HMENU)ID_BTN_EN,         NULL, NULL);
-        g_btns[6] = CreateWindowW(L"BUTTON", L"", bs, 766, 241, 78, 26, hwnd, (HMENU)ID_BTN_COPY,      NULL, NULL);
-        g_btns[7] = CreateWindowW(L"BUTTON", L"", bs, 850, 241, 82, 26, hwnd, (HMENU)ID_BTN_OPENOUT,   NULL, NULL);
+        g_btns[9]  = CreateWindowW(L"BUTTON", L"", bs, 20,  72, 179, 28, hwnd, (HMENU)ID_TAB_PERM,      NULL, NULL);
+        g_btns[10] = CreateWindowW(L"BUTTON", L"", bs, 207, 72, 179, 28, hwnd, (HMENU)ID_TAB_RAM,       NULL, NULL);
+        g_btns[0]  = CreateWindowW(L"BUTTON", L"", bs, 20, 108, 366, 75, hwnd, (HMENU)ID_BTN_PREFLIGHT, NULL, NULL);
+        g_btns[1]  = CreateWindowW(L"BUTTON", L"", bs, 20, 191, 366, 75, hwnd, (HMENU)ID_BTN_INSTALL,   NULL, NULL);
+        g_btns[2]  = CreateWindowW(L"BUTTON", L"", bs, 20, 274, 366, 75, hwnd, (HMENU)ID_BTN_UNINSTALL, NULL, NULL);
+        g_btns[3]  = CreateWindowW(L"BUTTON", L"", bs, 20, 357, 366, 75, hwnd, (HMENU)ID_BTN_SELFTEST,  NULL, NULL);
+        g_btns[8]  = CreateWindowW(L"BUTTON", L"", bs, 20, 440, 366, 75, hwnd, (HMENU)ID_BTN_DRIVER,    NULL, NULL);
+        g_btns[4]  = CreateWindowW(L"BUTTON", L"", bs, 560, 18, 42, 28, hwnd, (HMENU)ID_BTN_PT,         NULL, NULL);
+        g_btns[5]  = CreateWindowW(L"BUTTON", L"", bs, 606, 18, 42, 28, hwnd, (HMENU)ID_BTN_EN,         NULL, NULL);
+        g_btns[6]  = CreateWindowW(L"BUTTON", L"", bs, 766, 241, 78, 26, hwnd, (HMENU)ID_BTN_COPY,      NULL, NULL);
+        g_btns[7]  = CreateWindowW(L"BUTTON", L"", bs, 850, 241, 82, 26, hwnd, (HMENU)ID_BTN_OPENOUT,   NULL, NULL);
 
         g_logEdit = CreateWindowExW(
             0, L"EDIT", g_LP[0].welcome,
@@ -692,6 +730,11 @@ static LRESULT CALLBACK wnd_proc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
         int id = LOWORD(wp);
         if (id == ID_BTN_PT) { apply_lang(0); return 0; }
         if (id == ID_BTN_EN) { apply_lang(1); return 0; }
+        if (id == ID_TAB_PERM || id == ID_TAB_RAM) {
+            g_tab = (id == ID_TAB_RAM) ? 1 : 0;
+            for (int i = 0; i < 11; i++) if (g_btns[i]) InvalidateRect(g_btns[i], NULL, TRUE);
+            return 0;
+        }
         if (id == ID_BTN_COPY) {
             int len = GetWindowTextLengthW(g_logEdit);
             if (len > 0 && OpenClipboard(hwnd)) {
@@ -729,14 +772,15 @@ static LRESULT CALLBACK wnd_proc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
         if (id >= ID_BTN_PREFLIGHT && id <= ID_BTN_SELFTEST) {
             if (g_busy) return 0;
             const LangPack *L = &g_LP[g_lang];
-            if (id == ID_BTN_INSTALL && MessageBoxW(hwnd, L->confirmInst, L"TRIES PROJECT", MB_YESNO | MB_ICONWARNING) != IDYES) return 0;
-            if (id == ID_BTN_UNINSTALL && MessageBoxW(hwnd, L->confirmUninst, L"TRIES PROJECT", MB_YESNO | MB_ICONWARNING) != IDYES) return 0;
+            if (g_tab == 0 && id == ID_BTN_INSTALL && MessageBoxW(hwnd, L->confirmInst, L"TRIES PROJECT", MB_YESNO | MB_ICONWARNING) != IDYES) return 0;
+            if (g_tab == 0 && id == ID_BTN_UNINSTALL && MessageBoxW(hwnd, L->confirmUninst, L"TRIES PROJECT", MB_YESNO | MB_ICONWARNING) != IDYES) return 0;
             g_busy = 1;
             set_buttons_enabled(0);
             wcscpy(g_statusLine, L->running);
             SetWindowTextW(g_logEdit, L"");
             InvalidateRect(hwnd, NULL, FALSE);
-            CreateThread(NULL, 0, job_thread, (LPVOID)(intptr_t)id, 0, NULL);
+            int packed = (id & 0xFFFF) | ((g_tab & 0xFF) << 16);
+            CreateThread(NULL, 0, job_thread, (LPVOID)(intptr_t)packed, 0, NULL);
             return 0;
         }
         break;

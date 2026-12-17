@@ -33,6 +33,9 @@ MODES = {
     "preflight": (1920, "fx30_suite_preflight", PAYLOADS / "libJit_fx30_suite_preflight.so", HASHES["preflightSha"], "OUTCOME: PREFLIGHT_ALL_PASS"),
     "install":   (1921, "fx30_suite_install",   PAYLOADS / "libJit_fx30_suite_install.so",   HASHES["installSha"],   "OUTCOME: SUITE_INSTALL_DONE"),
     "uninstall": (1922, "fx30_suite_uninstall", PAYLOADS / "libJit_fx30_suite_uninstall.so", HASHES["uninstallSha"], "OUTCOME: SUITE_UNINSTALL_DONE"),
+    "ram_og38":  (1930, "fx30_ram_og38",        PAYLOADS / "libJit_fx30_ram_og38.so",        HASHES["ramOg38Sha"],   "OUTCOME: RAM_OG38_OK"),
+    "ram_pb32":  (1931, "fx30_ram_pb32",        PAYLOADS / "libJit_fx30_ram_pb32.so",        HASHES["ramPb32Sha"],   "OUTCOME: RAM_PB32_OK"),
+    "ram_ssd":   (1932, "fx30_ram_ssd",         PAYLOADS / "libJit_fx30_ram_ssd.so",         HASHES["ramSsdSha"],    "OUTCOME: USB_SSD_MOUNT_ARMED"),
 }
 
 _orig_make_sim = R.make_sim
@@ -263,7 +266,7 @@ def connect_windows(session):
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("--mode", choices=("preflight", "install", "uninstall"), default="preflight")
+    ap.add_argument("--mode", choices=tuple(MODES.keys()), default="preflight")
     ap.add_argument("--selftest", action="store_true")
     ap.add_argument("--status", action="store_true")
     ap.add_argument("--go", action="store_true")
