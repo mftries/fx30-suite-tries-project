@@ -26,7 +26,7 @@ RUNNER = HERE / "mac_runner.py"
 ASKPASS = HERE / "askpass.sh"
 PYTHON = sys.executable
 
-ALL_MODES = ("preflight", "install", "uninstall", "ram_og38", "ram_pb32", "ram_ssd", "ram_splash", "ram_menu", "ram_doom")
+ALL_MODES = ("preflight", "install", "uninstall", "ram_og38", "ram_pb32", "ram_ssd", "ram_splash")
 SUDO_WRAP = 'trap : INT; out=$1; uid=$2; gid=$3; shift 3; "$@"; st=$?; [ -d "$out" ] && chown -R "$uid:$gid" "$out" 2>/dev/null || true; exit $st'
 
 LOCK = threading.Lock()

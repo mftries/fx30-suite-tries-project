@@ -128,7 +128,7 @@ jobs:
           python3 -m venv /tmp/test_venv
           /tmp/test_venv/bin/pip install --quiet pyusb libusb-package pycryptodomex
           export FX30_DATA_DIR=/tmp/fx30_test_data
-          for m in preflight install uninstall ram_og38 ram_pb32 ram_ssd ram_splash ram_menu ram_doom; do
+          for m in preflight install uninstall ram_og38 ram_pb32 ram_ssd ram_splash; do
             /tmp/test_venv/bin/python "$RES/mac_runner.py" --mode "$m" --selftest
           done
           # Live HTTP server smoke test

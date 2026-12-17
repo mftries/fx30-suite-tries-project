@@ -56,8 +56,6 @@ MODES = {
     "ram_pb32":   (1931, "fx30_ram_pb32",        PAYLOADS / "libJit_fx30_ram_pb32.so",        HASHES["ramPb32Sha"],   "OUTCOME: RAM_PB32_OK"),
     "ram_ssd":    (1932, "fx30_ram_ssd",         PAYLOADS / "libJit_fx30_ram_ssd.so",         HASHES["ramSsdSha"],    "OUTCOME: USB_SSD_MOUNT_ARMED"),
     "ram_splash": (1933, "fx30_ram_splash",      PAYLOADS / "libJit_fx30_ram_splash.so",      HASHES["ramSplashSha"], "OUTCOME: RAM_SPLASH_OK"),
-    "ram_menu":   (1934, "fx30_ram_menu",        PAYLOADS / "libJit_fx30_ram_menu.so",        HASHES["ramMenuSha"],   "OUTCOME: RAM_MENU_OK"),
-    "ram_doom":   (1935, "fx30_ram_doom",        PAYLOADS / "libJit_fx30_ram_doom.so",        HASHES["ramDoomSha"],   "OUTCOME: DOOM_ARMED"),
 }
 
 _orig_make_sim = R.make_sim
