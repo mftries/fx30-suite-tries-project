@@ -1,0 +1,17 @@
+# Build artifacts & local runtime
+*.exe
+*.so
+*.o
+*.zip
+*.fdat
+*.DAT
+out/
+dist/
+runtime/
+extracted/
+suited_payload.h
+startBTCore.sh.stock
+startBTCore.sh.hooked
+__pycache__/
+*.pyc
+.ui_profile/
