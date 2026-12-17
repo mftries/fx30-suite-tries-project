@@ -3,7 +3,7 @@
 export PATH="/opt/homebrew/bin:/usr/local/bin:/Library/Frameworks/Python.framework/Versions/Current/bin:/usr/bin:/bin:/usr/sbin:/sbin:$PATH"
 
 RES_DIR="$(cd "$(dirname "$0")" && pwd)"
-DATA_DIR="$HOME/Library/Application Support/TRIES_FX30_Suite"
+DATA_DIR="/Users/Shared/TRIES_FX30_Suite"
 VENV_DIR="$DATA_DIR/.venv"
 OUT_DIR="$DATA_DIR/out"
 LOG_FILE="$DATA_DIR/launcher.log"

@@ -6,6 +6,7 @@ import argparse
 import json
 import os
 import shlex
+import shutil
 import struct
 import subprocess
 import sys
@@ -18,8 +19,8 @@ from urllib.parse import urlparse
 
 HERE = Path(__file__).resolve().parent
 UI_DIR = HERE / "ui"
-_DEFAULT_DATA = Path.home() / "Library" / "Application Support" / "TRIES_FX30_Suite"
-OUT_DIR = Path(os.environ.get("FX30_DATA_DIR", str(_DEFAULT_DATA))) / "out"
+DATA_DIR = Path(os.environ.get("FX30_DATA_DIR", "/Users/Shared/TRIES_FX30_Suite"))
+OUT_DIR = DATA_DIR / "out"
 OUT_DIR.mkdir(parents=True, exist_ok=True)
 RUNNER = HERE / "mac_runner.py"
 PYTHON = sys.executable
@@ -135,13 +136,28 @@ def run_job(action: str):
                         rc = proc.returncode
                         break
             elif action in ALL_MODES:
-                # On macOS, detaching USBSTOR requires root -> native macOS admin prompt via osascript
+                # On macOS, detaching USBSTOR requires root -> native macOS admin prompt via osascript.
+                # Stage runner + payloads + transport into /Users/Shared (TCC-exempt) so root can ALWAYS
+                # read them even if the user launched the app from ~/Downloads or ~/Desktop.
                 if os.geteuid() != 0 and sys.platform == "darwin":
-                    cmd_str = f"{shlex.quote(PYTHON)} -u {shlex.quote(str(RUNNER))} --mode {shlex.quote(action)} --go 2>&1"
+                    rt = DATA_DIR / "runtime"
+                    rt.mkdir(parents=True, exist_ok=True)
+                    shutil.copy2(RUNNER, rt / "mac_runner.py")
+                    for sub in ("payloads", "transport"):
+                        dst_sub = rt / sub
+                        if dst_sub.exists():
+                            shutil.rmtree(dst_sub)
+                        shutil.copytree(HERE / sub, dst_sub)
+                    staged_runner = rt / "mac_runner.py"
+                    cmd_str = (
+                        f"FX30_DATA_DIR={shlex.quote(str(DATA_DIR))} "
+                        f"{shlex.quote(PYTHON)} -u {shlex.quote(str(staged_runner))} "
+                        f"--mode {shlex.quote(action)} --go 2>&1"
+                    )
                     osa = f'do shell script {json.dumps(cmd_str)} with administrator privileges'
                     proc = subprocess.Popen(
                         ["osascript", "-e", osa],
-                        stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, cwd=str(HERE),
+                        stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, cwd=str(DATA_DIR),
                     )
                 else:
                     proc = subprocess.Popen(
