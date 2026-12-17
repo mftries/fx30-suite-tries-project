@@ -19,7 +19,9 @@ CT6 = KIT / "CT6_memory_read_check"
 PMCA_ROOT = HERE / "transport" / "third_party" / "sony-pmca-re"
 DEVINFO = CT6 / "helper_fx30" / "DeviceInfo.xml"
 PAYLOADS = HERE / "payloads"
-OUT_ROOT = HERE / "out"
+_DEFAULT_DATA = Path.home() / "Library" / "Application Support" / "TRIES_FX30_Suite"
+OUT_ROOT = Path(os.environ.get("FX30_DATA_DIR", str(_DEFAULT_DATA))) / "out"
+OUT_ROOT.mkdir(parents=True, exist_ok=True)
 
 sys.path.insert(0, str(CT1))
 sys.path.insert(0, str(CT6))

@@ -18,7 +18,9 @@ from urllib.parse import urlparse
 
 HERE = Path(__file__).resolve().parent
 UI_DIR = HERE / "ui"
-OUT_DIR = HERE / "out"
+_DEFAULT_DATA = Path.home() / "Library" / "Application Support" / "TRIES_FX30_Suite"
+OUT_DIR = Path(os.environ.get("FX30_DATA_DIR", str(_DEFAULT_DATA))) / "out"
+OUT_DIR.mkdir(parents=True, exist_ok=True)
 RUNNER = HERE / "mac_runner.py"
 PYTHON = sys.executable
 

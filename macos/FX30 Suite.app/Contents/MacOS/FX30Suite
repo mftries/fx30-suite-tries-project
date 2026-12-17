@@ -1,4 +1,114 @@
 #!/bin/bash
-set -e
-APP_DIR="$(cd "$(dirname "$0")/../../.." && pwd)"
-exec "$APP_DIR/FX30_Suite_Mac.command"
+# TRIES PROJECT — FX30 6.01 Suite (Self-contained macOS .app launcher)
+export PATH="/opt/homebrew/bin:/usr/local/bin:/Library/Frameworks/Python.framework/Versions/Current/bin:/usr/bin:/bin:/usr/sbin:/sbin:$PATH"
+
+RES_DIR="$(cd "$(dirname "$0")" && pwd)"
+DATA_DIR="$HOME/Library/Application Support/TRIES_FX30_Suite"
+VENV_DIR="$DATA_DIR/.venv"
+OUT_DIR="$DATA_DIR/out"
+LOG_FILE="$DATA_DIR/launcher.log"
+
+mkdir -p "$OUT_DIR"
+exec >>"$LOG_FILE" 2>&1
+echo "=== $(date) FX30 Suite macOS launch ==="
+echo "RES_DIR=$RES_DIR"
+echo "DATA_DIR=$DATA_DIR"
+
+alert_err() {
+  local title="$1"
+  local msg="$2"
+  echo "ERROR: $title — $msg"
+  /usr/bin/osascript -e "display alert \"$title\" message \"$msg\" as critical" >/dev/null 2>&1 || true
+}
+
+notify() {
+  local msg="$1"
+  /usr/bin/osascript -e "display notification \"$msg\" with title \"TRIES PROJECT — FX30 Suite\"" >/dev/null 2>&1 || true
+}
+
+# Find a real working Python 3 (avoid Apple's uninstalled /usr/bin/python3 CLT stub)
+PY=""
+for cand in \
+  /opt/homebrew/bin/python3 \
+  /usr/local/bin/python3 \
+  /Library/Frameworks/Python.framework/Versions/Current/bin/python3 \
+  "$(command -v python3 2>/dev/null || true)" \
+  /usr/bin/python3; do
+  if [ -n "$cand" ] && [ -x "$cand" ]; then
+    if "$cand" -c "import sys; sys.exit(0 if sys.version_info >= (3, 9) else 1)" >/dev/null 2>&1; then
+      PY="$cand"
+      break
+    fi
+  fi
+done
+
+if [ -z "$PY" ]; then
+  alert_err "Python 3 nao encontrado / Python 3 not found" \
+    "Instale o Python 3 (python.org ou 'xcode-select --install' no Terminal) e abra o FX30 Suite novamente."
+  exit 1
+fi
+echo "Using Python: $PY ($("$PY" --version 2>&1))"
+
+# First-time venv setup in writable ~/Library/Application Support/TRIES_FX30_Suite/.venv
+if [ ! -x "$VENV_DIR/bin/python" ] || [ ! -f "$VENV_DIR/.deps_ok" ]; then
+  notify "Primeira abertura: instalando dependencias USB (10-20s)..."
+  echo "Setting up venv in $VENV_DIR ..."
+  rm -rf "$VENV_DIR"
+  if ! "$PY" -m venv "$VENV_DIR"; then
+    alert_err "Falha ao criar ambiente Python" "Erro ao criar .venv. Verifique o log em: $LOG_FILE"
+    exit 1
+  fi
+  "$VENV_DIR/bin/pip" install --quiet --upgrade pip || true
+  if ! "$VENV_DIR/bin/pip" install --quiet pyusb libusb-package pycryptodomex; then
+    alert_err "Falha ao instalar pyusb / libusb" \
+      "Verifique sua conexao com a internet na 1a abertura e tente novamente. Log: $LOG_FILE"
+    exit 1
+  fi
+  touch "$VENV_DIR/.deps_ok"
+  echo "venv ready."
+fi
+
+export FX30_DATA_DIR="$DATA_DIR"
+PORT=18432
+
+# If already running, just focus/open the UI
+if ! /usr/bin/curl -sf "http://127.0.0.1:$PORT/api/status" >/dev/null 2>&1; then
+  "$VENV_DIR/bin/python" "$RES_DIR/mac_server.py" --port "$PORT" >>"$DATA_DIR/server.log" 2>&1 &
+  SRV_PID=$!
+  echo "Started mac_server.py pid=$SRV_PID"
+  READY=0
+  for _ in $(seq 1 50); do
+    if /usr/bin/curl -sf "http://127.0.0.1:$PORT/api/status" >/dev/null 2>&1; then
+      READY=1
+      break
+    fi
+    sleep 0.15
+  done
+  if [ "$READY" -ne 1 ]; then
+    alert_err "Erro ao iniciar FX30 Suite" "O backend local nao respondeu. Veja o log em: $DATA_DIR/server.log"
+    kill "$SRV_PID" 2>/dev/null || true
+    exit 1
+  fi
+else
+  SRV_PID=""
+fi
+
+URL="http://127.0.0.1:$PORT"
+CHROME="/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"
+BRAVE="/Applications/Brave Browser.app/Contents/MacOS/Brave Browser"
+EDGE="/Applications/Microsoft Edge.app/Contents/MacOS/Microsoft Edge"
+
+if [ -x "$CHROME" ]; then
+  "$CHROME" --app="$URL" --window-size=980,700 --user-data-dir="$OUT_DIR/.mac_profile" --no-first-run >/dev/null 2>&1
+  [ -n "$SRV_PID" ] && kill "$SRV_PID" 2>/dev/null || true
+elif [ -x "$BRAVE" ]; then
+  "$BRAVE" --app="$URL" --window-size=980,700 --user-data-dir="$OUT_DIR/.mac_profile" --no-first-run >/dev/null 2>&1
+  [ -n "$SRV_PID" ] && kill "$SRV_PID" 2>/dev/null || true
+elif [ -x "$EDGE" ]; then
+  "$EDGE" --app="$URL" --window-size=980,700 --user-data-dir="$OUT_DIR/.mac_profile" --no-first-run >/dev/null 2>&1
+  [ -n "$SRV_PID" ] && kill "$SRV_PID" 2>/dev/null || true
+else
+  /usr/bin/open "$URL"
+  # Keep server alive in background while user uses Safari
+  disown 2>/dev/null || true
+fi
