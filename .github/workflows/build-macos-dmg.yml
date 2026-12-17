@@ -1,0 +1,54 @@
+name: Build macOS DMG
+
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Release tag to attach DMG to"
+        required: true
+        default: "v1.2.0"
+
+permissions:
+  contents: write
+
+jobs:
+  build-dmg:
+    runs-on: macos-latest
+    steps:
+      - name: Download macOS bundle from Release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          TAG="${{ github.event.inputs.tag || 'v1.2.0' }}"
+          gh release download "$TAG" -R "${{ github.repository }}" -p "FX30_Suite_macOS_*.zip" -O mac_bundle.zip
+          unzip -q mac_bundle.zip
+          chmod +x FX30_Suite_macOS/FX30_Suite_Mac.command
+          chmod +x "FX30_Suite_macOS/FX30 Suite.app/Contents/MacOS/FX30Suite"
+          chmod +x FX30_Suite_macOS/mac_runner.py FX30_Suite_macOS/mac_server.py
+
+      - name: Run 7/7 CT6 self-tests on real macOS
+        run: |
+          python3 -m venv /tmp/test_venv
+          /tmp/test_venv/bin/pip install --quiet pyusb libusb-package pycryptodomex
+          for m in preflight install uninstall ram_og38 ram_pb32 ram_ssd ram_splash; do
+            /tmp/test_venv/bin/python FX30_Suite_macOS/mac_runner.py --mode "$m" --selftest
+          done
+
+      - name: Build genuine Apple UDZO DMG with hdiutil
+        run: |
+          TAG="${{ github.event.inputs.tag || 'v1.2.0' }}"
+          DMG="FX30_Suite_macOS_${TAG}.dmg"
+          hdiutil create \
+            -volname "FX30 Suite (TRIES PROJECT)" \
+            -srcfolder FX30_Suite_macOS \
+            -ov -format UDZO \
+            "$DMG"
+          ls -lh "$DMG"
+
+      - name: Upload DMG to GitHub Release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          TAG="${{ github.event.inputs.tag || 'v1.2.0' }}"
+          DMG="FX30_Suite_macOS_${TAG}.dmg"
+          gh release upload "$TAG" "$DMG" -R "${{ github.repository }}" --clobber

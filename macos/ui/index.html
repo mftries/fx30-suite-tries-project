@@ -1,0 +1,320 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>FX30 6.01 — TRIES PROJECT (macOS)</title>
+<style>
+  :root {
+    --bg: #0a0e14; --panel: #111822; --panel-2: #161f2c; --border: #233044;
+    --text: #e6edf3; --muted: #8b9bb4; --accent: #38bdf8;
+    --green: #22c55e; --amber: #f59e0b; --red: #ef4444; --purple: #a855f7;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; user-select: none; }
+  body {
+    background: var(--bg); color: var(--text);
+    font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", sans-serif;
+    height: 100vh; display: flex; flex-direction: column; overflow: hidden;
+  }
+  #intro {
+    position: fixed; inset: 0; z-index: 999;
+    background: radial-gradient(circle at 50% 42%, #132036 0%, #070a0f 72%);
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    gap: 14px; cursor: pointer; transition: opacity 0.55s ease, visibility 0.55s ease;
+  }
+  #intro.hide { opacity: 0; visibility: hidden; pointer-events: none; }
+  .intro-ring {
+    width: 68px; height: 68px; border-radius: 50%;
+    border: 2px solid rgba(56,189,248,.25); border-top-color: var(--accent);
+    display: flex; align-items: center; justify-content: center;
+    box-shadow: 0 0 32px rgba(56,189,248,.22);
+  }
+  .intro-ring span { font-weight: 800; font-size: 13px; letter-spacing: 0.14em; color: var(--accent); }
+  .intro-sig {
+    font-size: 28px; font-weight: 800; letter-spacing: 0.34em; padding-left: 0.34em;
+    background: linear-gradient(90deg, #f8fafc 0%, #38bdf8 55%, #e2e8f0 100%);
+    -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+  }
+  .intro-sub { font-size: 12px; letter-spacing: 0.22em; text-transform: uppercase; color: var(--muted); }
+  .intro-line { width: 180px; height: 2px; background: rgba(255,255,255,.08); border-radius: 2px; overflow: hidden; margin-top: 8px; }
+  .intro-line i { display: block; height: 100%; width: 0%; background: linear-gradient(90deg, var(--accent), var(--green)); animation: barLoad 1.75s ease forwards; }
+  @keyframes barLoad { to { width: 100%; } }
+
+  header {
+    background: linear-gradient(90deg, #0f172a, #111827);
+    border-bottom: 1px solid var(--border);
+    padding: 13px 20px; display: flex; align-items: center; justify-content: space-between; gap: 14px;
+  }
+  .brand { display: flex; align-items: center; gap: 12px; }
+  .badge-cam { background: #1d4ed8; color: #fff; font-weight: 800; font-size: 12px; letter-spacing: 0.08em; padding: 5px 9px; border-radius: 6px; }
+  .title h1 { font-size: 16.5px; font-weight: 700; }
+  .title p { font-size: 12px; color: var(--muted); margin-top: 2px; }
+  .hdr-right { display: flex; align-items: center; gap: 10px; }
+  .lang-switch { display: flex; background: var(--panel-2); border: 1px solid var(--border); border-radius: 8px; padding: 2px; }
+  .lang-btn { border: none; background: transparent; color: var(--muted); font-size: 11.5px; font-weight: 700; padding: 5px 9px; border-radius: 6px; cursor: pointer; }
+  .lang-btn.active { background: #1e3a5f; color: #e0f2fe; }
+  .usb-pill { display: flex; align-items: center; gap: 9px; padding: 7px 13px; border-radius: 999px; background: var(--panel-2); border: 1px solid var(--border); font-size: 12.5px; font-weight: 600; }
+  .dot { width: 9px; height: 9px; border-radius: 50%; background: var(--muted); }
+  .usb-pill.ok .dot { background: var(--green); box-shadow: 0 0 8px var(--green); }
+  .usb-pill.ok { border-color: rgba(34,197,94,.45); color: #bbf7d0; }
+
+  main { flex: 1; display: grid; grid-template-columns: 370px 1fr; gap: 16px; padding: 16px 20px; min-height: 0; }
+  .col { display: flex; flex-direction: column; gap: 11px; min-height: 0; }
+  .tabs { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .tab-btn {
+    border: 1px solid var(--border); background: var(--panel-2); color: var(--muted);
+    font-size: 12px; font-weight: 700; padding: 8px 10px; border-radius: 8px; cursor: pointer;
+  }
+  .tab-btn.active-perm { background: #1e3a5f; border-color: var(--accent); color: #e0f2fe; }
+  .tab-btn.active-ram  { background: #103e2e; border-color: var(--green);  color: #dcfce7; }
+
+  .menu-btn {
+    width: 100%; text-align: left; background: var(--panel); border: 1px solid var(--border);
+    border-left: 4px solid var(--accent); border-radius: 10px; padding: 13px 15px;
+    color: var(--text); cursor: pointer; display: flex; flex-direction: column; gap: 4px;
+    transition: transform .08s ease, background .15s ease;
+  }
+  .menu-btn:hover:not(:disabled) { background: var(--panel-2); transform: translateX(2px); }
+  .menu-btn:disabled { opacity: .45; cursor: not-allowed; }
+  .menu-btn.green  { border-left-color: var(--green); }
+  .menu-btn.amber  { border-left-color: var(--amber); }
+  .menu-btn.red    { border-left-color: var(--red); }
+  .menu-btn.slate  { border-left-color: #64748b; }
+  .menu-btn.purple { border-left-color: var(--purple); }
+  .menu-btn .top { display: flex; align-items: center; justify-content: space-between; font-size: 14px; font-weight: 700; gap: 8px; }
+  .menu-btn .tag { font-size: 10px; font-weight: 700; padding: 2px 7px; border-radius: 5px; background: rgba(255,255,255,.07); color: var(--muted); white-space: nowrap; }
+  .menu-btn .desc { font-size: 12px; color: var(--muted); line-height: 1.35; }
+
+  .card { background: var(--panel); border: 1px solid var(--border); border-radius: 10px; padding: 13px 15px; }
+  .section-label { font-size: 11px; font-weight: 700; letter-spacing: 0.1em; text-transform: uppercase; color: var(--muted); }
+  .shortcuts { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 8px; }
+  .sc-item { background: var(--panel-2); border: 1px solid #1f2b3d; border-radius: 8px; padding: 8px 10px; font-size: 11.5px; line-height: 1.35; }
+  .sc-item b { color: var(--accent); display: block; margin-bottom: 2px; font-size: 12px; }
+
+  .log-wrap { flex: 1; display: flex; flex-direction: column; background: #070a0f; border: 1px solid var(--border); border-radius: 10px; min-height: 0; overflow: hidden; }
+  .log-head { display: flex; align-items: center; justify-content: space-between; padding: 9px 12px; background: var(--panel); border-bottom: 1px solid var(--border); font-size: 12px; color: var(--muted); }
+  .log-actions { display: flex; gap: 8px; }
+  .mini-btn { background: var(--panel-2); border: 1px solid var(--border); color: var(--text); font-size: 11.5px; padding: 4px 10px; border-radius: 6px; cursor: pointer; font-weight: 600; }
+  .mini-btn:hover { border-color: var(--accent); }
+  .mini-btn.bmp { background: #2d1c48; border-color: var(--purple); color: #f3e8ff; }
+  #log { flex: 1; padding: 12px; font-family: "SF Mono", Menlo, monospace; font-size: 12px; line-height: 1.48; color: #cbd5e1; overflow-y: auto; white-space: pre-wrap; word-break: break-word; user-select: text; }
+
+  footer {
+    border-top: 1px solid var(--border); padding: 8px 20px; font-size: 11.5px; color: var(--muted);
+    display: flex; justify-content: space-between; align-items: center; background: #0d121a;
+  }
+  footer a { color: #94a3b8; text-decoration: none; }
+  footer a:hover { color: var(--accent); text-decoration: underline; }
+  .sig-foot { color: var(--accent); font-weight: 700; letter-spacing: 0.14em; }
+</style>
+</head>
+<body>
+<div id="intro" onclick="closeIntro()">
+  <div class="intro-ring"><span>FX30</span></div>
+  <div class="intro-sig">TRIES PROJECT</div>
+  <div class="intro-sub" data-i18n="introSub">FX30 6.01 · Suíte Permanente · macOS</div>
+  <div class="intro-line"><i></i></div>
+</div>
+
+<header>
+  <div class="brand">
+    <span class="badge-cam">FX30 6.01</span>
+    <div class="title">
+      <h1 data-i18n="appTitle">Suíte Permanente · macOS</h1>
+      <p data-i18n="appSub">Open Gate 3:2 3.8K + Playback 3:2 (P29) + SSD USB-C Slot 2</p>
+    </div>
+  </div>
+  <div class="hdr-right">
+    <div class="lang-switch">
+      <button class="lang-btn" id="langPt" onclick="setLang('pt')">PT</button>
+      <button class="lang-btn" id="langEn" onclick="setLang('en')">EN</button>
+    </div>
+    <div id="usbPill" class="usb-pill">
+      <span class="dot"></span>
+      <span id="usbLabel">...</span>
+    </div>
+  </div>
+</header>
+
+<main>
+  <div class="col">
+    <div class="tabs">
+      <button class="tab-btn" id="tabPerm" onclick="setTab(0)" data-i18n="tabPerm">Suíte Permanente</button>
+      <button class="tab-btn" id="tabRam"  onclick="setTab(1)" data-i18n="tabRam">Modo RAM (Sem Instalar)</button>
+    </div>
+    <div id="menuBox" style="display:flex;flex-direction:column;gap:10px;"></div>
+  </div>
+
+  <div class="col">
+    <div class="card">
+      <div class="section-label" data-i18n="scLabel">Atalhos ativos na FX30 após instalar</div>
+      <div class="shortcuts">
+        <div class="sc-item"><b data-i18n="sc1Key">Focus Mag (5) ≥ 1,2 s</b><span data-i18n="sc1Val">Open Gate 3:2 ON ↔ 16:9 OFF + auto-refresh</span></div>
+        <div class="sc-item"><b data-i18n="sc2Key">Botão do Meio (OK) ≥ 1,0 s</b><span data-i18n="sc2Val">Atualiza visualização (REFRESH LIVE VIEW)</span></div>
+        <div class="sc-item"><b data-i18n="sc3Key">Lixeira (4) ≥ 1,5 s</b><span data-i18n="sc3Val">Arma SSD USB-C Slot 2 + SSD READY: GB</span></div>
+        <div class="sc-item"><b data-i18n="sc4Key">Playback 3:2 (P29)</b><span data-i18n="sc4Val">Sempre ativo p/ clipes 3840×2560 no LCD</span></div>
+      </div>
+    </div>
+
+    <div class="log-wrap">
+      <div class="log-head">
+        <span id="jobState"></span>
+        <div class="log-actions">
+          <button class="mini-btn bmp" onclick="makeBmp()" data-i18n="btnBmp">Criar BMP</button>
+          <button class="mini-btn" onclick="copyLog()" data-i18n="btnCopy">Copiar log</button>
+          <button class="mini-btn" onclick="openOut()" data-i18n="btnOut">Pasta out/</button>
+        </div>
+      </div>
+      <div id="log"></div>
+    </div>
+  </div>
+</main>
+
+<footer>
+  <span data-i18n="footLeft">CT6 · 15/15 travas · macOS</span>
+  <a href="https://github.com/SonyHax" target="_blank">based on [SonyHax] FX3A features &nbsp; https://github.com/SonyHax</a>
+  <span class="sig-foot">TRIES PROJECT</span>
+</footer>
+
+<script>
+const I18N = {
+  pt: {
+    introSub: 'FX30 6.01 · Suíte Permanente · macOS',
+    appTitle: 'Suíte Permanente · macOS',
+    appSub: 'Open Gate 3:2 3.8K + Playback 3:2 (P29) + SSD USB-C Slot 2',
+    tabPerm: 'Suíte Permanente', tabRam: 'Modo RAM (Sem Instalar)',
+    scLabel: 'Atalhos ativos na FX30 após instalar',
+    sc1Key: 'Focus Mag (5) ≥ 1,2 s', sc1Val: 'Open Gate 3:2 ON ↔ 16:9 OFF + auto-refresh',
+    sc2Key: 'Botão do Meio (OK) ≥ 1,0 s', sc2Val: 'Atualiza visualização (REFRESH LIVE VIEW)',
+    sc3Key: 'Lixeira (4) ≥ 1,5 s', sc3Val: 'Arma SSD USB-C Slot 2 + SSD READY: GB',
+    sc4Key: 'Playback 3:2 (P29)', sc4Val: 'Sempre ativo p/ clipes 3840×2560 no LCD',
+    btnBmp: 'Criar BMP', btnCopy: 'Copiar log', btnOut: 'Pasta out/',
+    footLeft: 'CT6 · 15/15 travas · macOS',
+    ready: 'Pronto · Aguardando comando', running: 'Executando: ', doneOk: 'Concluído: ', doneErr: 'Erro: ',
+    usbOff: 'FX30 desconectada', usbMsc: 'FX30 conectada (Mass Storage)', usbSvc: 'FX30 pronta (Modo Serviço)',
+    confirmInstall: 'Instalar Suíte Permanente na FX30 6.01?\n\nConfirme bateria > 70% e não desconecte o cabo USB.',
+    confirmUninstall: 'Desinstalar a Suíte Permanente e restaurar startBTCore.sh de fábrica?',
+    welcome:
+      'TRIES PROJECT · FX30 6.01 Suíte Permanente (macOS)\n' +
+      '• Conecte a FX30 via USB-C em Modo de Conexão USB: Armazenamento em Massa.\n' +
+      '• No macOS não precisa Zadig: o sistema pede a senha de administrador ao iniciar a conexão USB.\n' +
+      '• Emergência no SD: FX30_SUITE.OFF (desativa tudo) ou FX30_OG.OFF (pula Open Gate).',
+    perm: [
+      { id:'preflight', cls:'green', t:'1. Pré-voo / Atualizar Suíte', tag:'ZERO /usr', d:'Atualiza /setting/fx30_suited, valida 6/6 (P29) e lê fx30_boot.log.' },
+      { id:'install',   cls:'amber', t:'2. Instalar Suíte Permanente', tag:'503 B in-place', d:'Grava /setting/fx30_suited + 1 linha em startBTCore.sh. Bateria > 70%.' },
+      { id:'uninstall', cls:'red',   t:'3. Desinstalar (Voltar de Fábrica)', tag:'REVERSÍVEL', d:'Restaura os 503 B originais de startBTCore.sh e remove fx30_suited.' },
+      { id:'selftest',  cls:'slate', t:'4. Simulação CT6 (15/15)', tag:'7 MÓDULOS', d:'Testa todas as 15 travas CT6 nos 7 módulos (Permanente + RAM) sem câmera.' },
+    ],
+    ram: [
+      { id:'ram_og38',   cls:'green',  t:'1. Open Gate 3:2 3.8K (RAM)', tag:'100% RAM', d:'Aplica Open Gate 3840×2560 só em RAM (zero flash; reiniciar desfaz).' },
+      { id:'ram_pb32',   cls:'',       t:'2. Playback 3:2 P29 (RAM)', tag:'100% RAM', d:'Aplica decodificador 3:2 da A7 IV só em RAM (zero flash; reiniciar desfaz).' },
+      { id:'ram_ssd',    cls:'amber',  t:'3. SSD USB-C Slot 2 (RAM)', tag:'100% RAM', d:'Arma USB-C 3.0 Host + Slot 2 (/dev/sda) só em RAM (zero flash).' },
+      { id:'ram_splash', cls:'purple', t:'4. Boot Splash Personalizado (RAM)', tag:'100% RAM', d:'Exibe OPENGATE_BOOT.BMP do SD (640×480 24-bit) ou logo TRIES PROJECT.' },
+    ],
+  },
+  en: {
+    introSub: 'FX30 6.01 · Permanent Suite · macOS',
+    appTitle: 'Permanent Suite · macOS',
+    appSub: '3:2 3.8K Open Gate + 3:2 Playback (P29) + USB-C SSD Slot 2',
+    tabPerm: 'Permanent Suite', tabRam: 'RAM-Only (No Install)',
+    scLabel: 'Active FX30 shortcuts after install',
+    sc1Key: 'Focus Mag (5) ≥ 1.2 s', sc1Val: 'Open Gate 3:2 ON ↔ 16:9 OFF + auto-refresh',
+    sc2Key: 'Center Button (OK) ≥ 1.0 s', sc2Val: 'Instant Live View Refresh',
+    sc3Key: 'Trash (4) ≥ 1.5 s', sc3Val: 'Arm USB-C SSD Slot 2 + SSD READY: GB',
+    sc4Key: '3:2 Playback (P29)', sc4Val: 'Always active for 3840×2560 clips on LCD',
+    btnBmp: 'Make BMP', btnCopy: 'Copy log', btnOut: 'Open out/',
+    footLeft: 'CT6 · 15/15 guards · macOS',
+    ready: 'Ready · Waiting for command', running: 'Running: ', doneOk: 'Completed: ', doneErr: 'Error: ',
+    usbOff: 'FX30 disconnected', usbMsc: 'FX30 connected (Mass Storage)', usbSvc: 'FX30 ready (Service Mode)',
+    confirmInstall: 'Install Permanent Suite on FX30 6.01?\n\nEnsure battery > 70% and do not unplug USB.',
+    confirmUninstall: 'Uninstall Permanent Suite and restore factory stock startBTCore.sh?',
+    welcome:
+      'TRIES PROJECT · FX30 6.01 Permanent Suite (macOS)\n' +
+      '• Connect FX30 via USB-C in USB Connection Mode: Mass Storage.\n' +
+      '• No Zadig needed on macOS: macOS will ask for your admin password to detach Mass Storage.\n' +
+      '• SD kill-switches: FX30_SUITE.OFF (disable all) or FX30_OG.OFF (skip Open Gate).',
+    perm: [
+      { id:'preflight', cls:'green', t:'1. Pre-flight / Update Suite', tag:'ZERO /usr', d:'Updates /setting/fx30_suited, checks 6/6 (P29) and reads fx30_boot.log.' },
+      { id:'install',   cls:'amber', t:'2. Install Permanent Suite', tag:'503 B in-place', d:'Writes /setting/fx30_suited + 1 line in startBTCore.sh. Battery > 70%.' },
+      { id:'uninstall', cls:'red',   t:'3. Uninstall (Factory Stock)', tag:'REVERSIBLE', d:'Restores exact 503 B factory startBTCore.sh and removes fx30_suited.' },
+      { id:'selftest',  cls:'slate', t:'4. CT6 Simulation (15/15)', tag:'7 MODULES', d:'Runs all 15/15 CT6 safety checks locally on all 7 modules offline.' },
+    ],
+    ram: [
+      { id:'ram_og38',   cls:'green',  t:'1. Open Gate 3:2 3.8K (RAM)', tag:'100% RAM', d:'Applies 3840×2560 Open Gate in RAM only (zero flash; reboot restores).' },
+      { id:'ram_pb32',   cls:'',       t:'2. 3:2 Playback P29 (RAM)', tag:'100% RAM', d:'Applies A7 IV 3:2 decoder in RAM only (zero flash; reboot restores).' },
+      { id:'ram_ssd',    cls:'amber',  t:'3. USB-C SSD Slot 2 (RAM)', tag:'100% RAM', d:'Arms USB-C 3.0 Host + Slot 2 (/dev/sda) in RAM only (zero flash).' },
+      { id:'ram_splash', cls:'purple', t:'4. Custom Boot Splash (RAM)', tag:'100% RAM', d:'Shows SD OPENGATE_BOOT.BMP (640×480 24-bit) or TRIES PROJECT logo.' },
+    ],
+  }
+};
+
+let lang = localStorage.getItem('fx30_mac_lang') || 'pt';
+let tab = 0, busy = false, hasOut = false, lastUsb = null;
+const t = k => (I18N[lang] && I18N[lang][k]) || I18N.pt[k] || k;
+function closeIntro() { document.getElementById('intro').classList.add('hide'); }
+setTimeout(closeIntro, 1900);
+
+function renderMenu() {
+  const list = tab === 0 ? I18N[lang].perm : I18N[lang].ram;
+  document.getElementById('tabPerm').className = 'tab-btn' + (tab === 0 ? ' active-perm' : '');
+  document.getElementById('tabRam').className  = 'tab-btn' + (tab === 1 ? ' active-ram' : '');
+  document.getElementById('menuBox').innerHTML = list.map(b =>
+    `<button class="menu-btn ${b.cls}" ${busy?'disabled':''} onclick="trigger('${b.id}')">` +
+    `<div class="top"><span>${b.t}</span><span class="tag">${b.tag}</span></div>` +
+    `<div class="desc">${b.d}</div></button>`
+  ).join('');
+}
+
+function setTab(i) { tab = i; renderMenu(); }
+function setLang(l) {
+  lang = l === 'en' ? 'en' : 'pt';
+  localStorage.setItem('fx30_mac_lang', lang);
+  document.getElementById('langPt').classList.toggle('active', lang === 'pt');
+  document.getElementById('langEn').classList.toggle('active', lang === 'en');
+  document.querySelectorAll('[data-i18n]').forEach(el => el.textContent = t(el.getAttribute('data-i18n')));
+  renderMenu();
+  if (!hasOut) {
+    document.getElementById('log').textContent = t('welcome');
+    document.getElementById('jobState').textContent = t('ready');
+  }
+  if (lastUsb) renderUsb(lastUsb);
+}
+
+function renderUsb(s) {
+  lastUsb = s;
+  const pill = document.getElementById('usbPill'), lbl = document.getElementById('usbLabel');
+  pill.className = 'usb-pill';
+  if (s.state === 'service') { pill.classList.add('ok'); lbl.textContent = t('usbSvc'); }
+  else if (s.state === 'msc') { pill.classList.add('ok'); lbl.textContent = t('usbMsc'); }
+  else lbl.textContent = t('usbOff');
+}
+
+async function pollStatus() { try { renderUsb(await (await fetch('/api/status')).json()); } catch (e) {} }
+async function pollJob() {
+  try {
+    const j = await (await fetch('/api/job')).json();
+    const logEl = document.getElementById('log'), stEl = document.getElementById('jobState');
+    if (j.lines && j.lines.length) { hasOut = true; logEl.textContent = j.lines.join('\n'); logEl.scrollTop = logEl.scrollHeight; }
+    if (busy !== !!j.running) { busy = !!j.running; renderMenu(); }
+    if (j.running) stEl.textContent = t('running') + j.action + '...';
+    else if (j.exit_code === 0) stEl.textContent = t('doneOk') + j.action;
+    else if (j.exit_code !== null) stEl.textContent = t('doneErr') + j.action + ' (rc=' + j.exit_code + ')';
+  } catch (e) {}
+}
+
+async function trigger(action) {
+  if (busy) return;
+  if (action === 'install' && !confirm(t('confirmInstall'))) return;
+  if (action === 'uninstall' && !confirm(t('confirmUninstall'))) return;
+  busy = true; renderMenu();
+  await fetch('/api/run', { method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({action}) });
+  pollJob();
+}
+async function makeBmp() { await fetch('/api/make-bmp', {method:'POST'}); pollJob(); }
+function copyLog() { navigator.clipboard.writeText(document.getElementById('log').textContent); }
+function openOut() { fetch('/api/open-out', {method:'POST'}); }
+
+setLang(lang); pollStatus(); setInterval(pollStatus, 2500); setInterval(pollJob, 450);
+</script>
+</body>
+</html>

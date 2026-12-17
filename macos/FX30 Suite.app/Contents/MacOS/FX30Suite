@@ -1,0 +1,4 @@
+#!/bin/bash
+set -e
+APP_DIR="$(cd "$(dirname "$0")/../../.." && pwd)"
+exec "$APP_DIR/FX30_Suite_Mac.command"
