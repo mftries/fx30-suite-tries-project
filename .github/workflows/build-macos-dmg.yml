@@ -40,12 +40,13 @@ jobs:
           cp -R macos/ui "$RES/"
           cp macos/mac_runner.py "$RES/"
           cp macos/mac_server.py "$RES/"
+          cp macos/askpass.sh "$RES/"
           cp "macos/FX30 Suite.app/Contents/Info.plist" "dmg_stage/FX30 Suite.app/Contents/Info.plist"
           cp "macos/FX30 Suite.app/Contents/MacOS/FX30Suite" "$RES/launch.sh"
 
           # Strip any CR characters (ensure pure Unix LF) and set +x
-          perl -pi -e 's/\r\n/\n/g' "$RES/launch.sh" "$RES/mac_runner.py" "$RES/mac_server.py"
-          chmod +x "$RES/launch.sh" "$RES/mac_runner.py" "$RES/mac_server.py"
+          perl -pi -e 's/\r\n/\n/g' "$RES/launch.sh" "$RES/askpass.sh" "$RES/mac_runner.py" "$RES/mac_server.py"
+          chmod +x "$RES/launch.sh" "$RES/askpass.sh" "$RES/mac_runner.py" "$RES/mac_server.py"
 
           # Compile a real Universal Mach-O launcher (arm64 + x86_64) for LaunchServices
           cat << 'EOF' > /tmp/fx30_launcher.c
@@ -127,7 +128,7 @@ jobs:
           python3 -m venv /tmp/test_venv
           /tmp/test_venv/bin/pip install --quiet pyusb libusb-package pycryptodomex
           export FX30_DATA_DIR=/tmp/fx30_test_data
-          for m in preflight install uninstall ram_og38 ram_pb32 ram_ssd ram_splash; do
+          for m in preflight install uninstall ram_og38 ram_pb32 ram_ssd ram_splash ram_menu ram_doom; do
             /tmp/test_venv/bin/python "$RES/mac_runner.py" --mode "$m" --selftest
           done
           # Live HTTP server smoke test

@@ -23,9 +23,11 @@ DATA_DIR = Path(os.environ.get("FX30_DATA_DIR", "/Users/Shared/TRIES_FX30_Suite"
 OUT_DIR = DATA_DIR / "out"
 OUT_DIR.mkdir(parents=True, exist_ok=True)
 RUNNER = HERE / "mac_runner.py"
+ASKPASS = HERE / "askpass.sh"
 PYTHON = sys.executable
 
-ALL_MODES = ("preflight", "install", "uninstall", "ram_og38", "ram_pb32", "ram_ssd", "ram_splash")
+ALL_MODES = ("preflight", "install", "uninstall", "ram_og38", "ram_pb32", "ram_ssd", "ram_splash", "ram_menu", "ram_doom")
+SUDO_WRAP = 'trap : INT; out=$1; uid=$2; gid=$3; shift 3; "$@"; st=$?; [ -d "$out" ] && chown -R "$uid:$gid" "$out" 2>/dev/null || true; exit $st'
 
 LOCK = threading.Lock()
 JOB = {"running": False, "action": "", "exit_code": None, "lines": []}
@@ -136,9 +138,9 @@ def run_job(action: str):
                         rc = proc.returncode
                         break
             elif action in ALL_MODES:
-                # On macOS, detaching USBSTOR requires root -> native macOS admin prompt via osascript.
-                # Stage runner + payloads + transport into /Users/Shared (TCC-exempt) so root can ALWAYS
-                # read them even if the user launched the app from ~/Downloads or ~/Desktop.
+                # On macOS (Apple Silicon + Intel), osascript "do shell script ... with administrator privileges"
+                # fails with claim_interface: Other error! Real /usr/bin/sudo -A (with native macOS password
+                # dialog via SUDO_ASKPASS=askpass.sh) cleanly detaches IOUSBMassStorageDriver even with SIP ON!
                 if os.geteuid() != 0 and sys.platform == "darwin":
                     rt = DATA_DIR / "runtime"
                     rt.mkdir(parents=True, exist_ok=True)
@@ -149,15 +151,21 @@ def run_job(action: str):
                             shutil.rmtree(dst_sub)
                         shutil.copytree(HERE / sub, dst_sub)
                     staged_runner = rt / "mac_runner.py"
-                    cmd_str = (
-                        f"FX30_DATA_DIR={shlex.quote(str(DATA_DIR))} "
-                        f"{shlex.quote(PYTHON)} -u {shlex.quote(str(staged_runner))} "
-                        f"--mode {shlex.quote(action)} --go 2>&1"
-                    )
-                    osa = f'do shell script {json.dumps(cmd_str)} with administrator privileges'
+                    staged_askpass = rt / "askpass.sh"
+                    shutil.copy2(ASKPASS, staged_askpass)
+                    os.chmod(staged_askpass, 0o755)
+                    cmd = [
+                        "/usr/bin/sudo", "-A", "-p", "TRIES PROJECT FX30 Suite",
+                        "/bin/bash", "-c", SUDO_WRAP, "run",
+                        str(OUT_DIR), str(os.getuid()), str(os.getgid()),
+                        "/usr/bin/env", f"FX30_DATA_DIR={DATA_DIR}",
+                        PYTHON, "-u", str(staged_runner), "--mode", action, "--go",
+                    ]
+                    env = dict(os.environ, SUDO_ASKPASS=str(staged_askpass))
                     proc = subprocess.Popen(
-                        ["osascript", "-e", osa],
-                        stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, cwd=str(DATA_DIR),
+                        cmd,
+                        stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True,
+                        cwd=str(DATA_DIR), env=env,
                     )
                 else:
                     proc = subprocess.Popen(
