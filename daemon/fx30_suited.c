@@ -1000,7 +1000,7 @@ static void render_suite_menu(uint16_t *dst, const uint16_t *bg, int sel, int la
 
     const char *labels_pt[7] = {
         "1. OPEN GATE 3.8K",
-        "2. 5.7K 3:2 (RAM)",
+        "2. 5.7K (XAVC S 4K)",
         "3. USB-C SSD 10G",
         "4. PLAYBACK 3:2",
         "5. ATUALIZAR TELA",
@@ -1009,7 +1009,7 @@ static void render_suite_menu(uint16_t *dst, const uint16_t *bg, int sel, int la
     };
     const char *labels_en[7] = {
         "1. OPEN GATE 3.8K",
-        "2. 5.7K 3:2 (RAM)",
+        "2. 5.7K (XAVC S 4K)",
         "3. USB-C SSD 10G",
         "4. PLAYBACK 3:2",
         "5. REFRESH VIEW",
@@ -1019,7 +1019,8 @@ static void render_suite_menu(uint16_t *dst, const uint16_t *bg, int sel, int la
     const char *const *labels = lang_en ? labels_en : labels_pt;
 
     char vals[7][20];
-    snprintf(vals[0], sizeof(vals[0]), "%s", og_on   ? "[ ON  ]" : "[ OFF ]");
+    if (og57_on) snprintf(vals[0], sizeof(vals[0]), "[LOCK ]");
+    else snprintf(vals[0], sizeof(vals[0]), "%s", og_on ? "[ ON  ]" : "[ OFF ]");
     snprintf(vals[1], sizeof(vals[1]), "%s", og57_on ? "[ ON  ]" : "[0NVR ]");
     if (ssd_gb > 0) snprintf(vals[2], sizeof(vals[2]), "[%u GB]", ssd_gb);
     else snprintf(vals[2], sizeof(vals[2]), "%s", ssd_armed ? "[ ON  ]" : "[ OFF ]");
@@ -1132,37 +1133,53 @@ static void run_on_camera_menu(struct uipc_t *u, struct im_t *im, int fd_dmm,
             if (act) {
                 last_act = now;
                 if (sel == 0) {
+                    /* Safety interlock: block Open Gate 3.8K while 5.7K is active! */
                     if (*og57_active) {
-                        char d57[64] = "";
-                        (void)apply_og57_ram(u, im, fd_dmm, 0, d57, sizeof(d57));
-                        *og57_active = 0;
-                    }
-                    int next_og = !(*og_active);
-                    char d_cp[128] = "init", d_mp[128] = "init";
-                    if (apply_og_state(u, im, fd_dmm, next_og ? 1 : 2, d_cp, sizeof(d_cp), d_mp, sizeof(d_mp))) {
-                        *og_active = next_og;
-                        og_mode_save(*og_active);
-                        snprintf(status, sizeof(status), *og_active ? "OG 3.8K ON (REFRESH)" : "OG OFF 16:9 (REFRESH)");
+                        snprintf(status, sizeof(status), "%s",
+                                 lang_en ? "TURN OFF 5.7K FIRST!" : "DESLIGUE 5.7K PRIMEIRO!");
+                        dirty = 1;
                     } else {
-                        snprintf(status, sizeof(status), lang_en ? "OPEN GATE 3.8K ERR" : "ERRO OPEN GATE 3.8K");
+                        int next_og = !(*og_active);
+                        char d_cp[128] = "init", d_mp[128] = "init";
+                        if (apply_og_state(u, im, fd_dmm, next_og ? 1 : 2, d_cp, sizeof(d_cp), d_mp, sizeof(d_mp))) {
+                            *og_active = next_og;
+                            og_mode_save(*og_active);
+                            snprintf(status, sizeof(status), *og_active ? "OG 3.8K ON (REFRESH)" : "OG OFF 16:9 (REFRESH)");
+                        } else {
+                            snprintf(status, sizeof(status), lang_en ? "OPEN GATE 3.8K ERR" : "ERRO OPEN GATE 3.8K");
+                        }
+                        dirty = 1;
                     }
-                    dirty = 1;
                 } else if (sel == 1) {
                     int next_57 = !(*og57_active);
+                    int ready_for_57 = 1;
+                    /* Safety interlock: if Open Gate 3.8K is ON, cleanly turn it OFF first! */
                     if (next_57 && *og_active) {
                         char d_cp[128] = "", d_mp[128] = "";
                         if (apply_og_state(u, im, fd_dmm, 2, d_cp, sizeof(d_cp), d_mp, sizeof(d_mp))) {
                             *og_active = 0;
+                        } else {
+                            ready_for_57 = 0;
+                            snprintf(status, sizeof(status), "%s",
+                                     lang_en ? "ERR: COULD NOT STOP 3.8K" : "ERRO AO DESLIGAR 3.8K");
                         }
                     }
-                    char d57[64] = "";
-                    if (apply_og57_ram(u, im, fd_dmm, next_57, d57, sizeof(d57))) {
-                        *og57_active = next_57;
-                        snprintf(status, sizeof(status), "%s", d57);
-                        log_msg(d57);
-                    } else {
-                        snprintf(status, sizeof(status), "%s", d57[0] ? d57 : "5.7K GUARD ERR");
-                        log_msg(status);
+                    if (ready_for_57) {
+                        char d57[64] = "";
+                        if (apply_og57_ram(u, im, fd_dmm, next_57, d57, sizeof(d57))) {
+                            *og57_active = next_57;
+                            if (next_57) {
+                                snprintf(status, sizeof(status), "%s",
+                                         lang_en ? "5.7K ON: XAVC S 4K ONLY!" : "5.7K ON: SO XAVC S 4K!");
+                            } else {
+                                snprintf(status, sizeof(status), "%s",
+                                         lang_en ? "5.7K OFF (16:9 STOCK)" : "5.7K OFF (16:9 STOCK)");
+                            }
+                            log_msg(status);
+                        } else {
+                            snprintf(status, sizeof(status), "%s", d57[0] ? d57 : "5.7K GUARD ERR");
+                            log_msg(status);
+                        }
                     }
                     dirty = 1;
                 } else if (sel == 2) {
@@ -1324,33 +1341,32 @@ int main(int argc, char **argv) {
         }
         ent_prev = ent;
 
-        /* Focus Mag (5 / C5): 1.2s hold toggles Open Gate 3:2 ON/OFF */
+        /* Focus Mag (5 / C5): 1.2s hold toggles Open Gate 3:2 ON/OFF (locked while 5.7K is active!) */
         int c5 = im_key_pressed(&im, im.c5_addrs, im.c5_cnt);
         if (c5 && !c5_prev) { c5_down_us = now; c5_done = 0; }
         if (c5 && !c5_done && (now - c5_down_us) >= 1200000ULL) {
             c5_done = 1;
             if (og57_active) {
-                char d57[64] = "";
-                (void)apply_og57_ram(&u, &im, fd_dmm, 0, d57, sizeof(d57));
-                og57_active = 0;
-            }
-            int next_og = !og_active;
-            char d_cp[128] = "init", d_mp[128] = "init";
-            int ok = apply_og_state(&u, &im, fd_dmm, next_og ? 1 : 2, d_cp, sizeof(d_cp), d_mp, sizeof(d_mp));
-            if (ok) {
-                og_active = next_og;
-                og_mode_save(og_active);
-                char lb[280]; snprintf(lb, sizeof(lb), "TOGGLE_C5 og=%d cp=(%s) mp=(%s)", og_active, d_cp, d_mp);
-                write_boot_status(lb); log_msg(lb);
-                show_osd_toast(&im, og_active ? "OPEN GATE 3:2 ON" : "OPEN GATE 16:9 OFF",
-                               og_active ? 0x0F0Fu : 0x49FFu, 900);
-                int rc_r = refresh_liveview_play_cycle(&u, &im);
-                char rlb[96]; snprintf(rlb, sizeof(rlb), "AUTO_REFRESH_C5 rc=%d", rc_r);
-                log_msg(rlb);
+                show_osd_toast(&im, lang_load() ? "TURN OFF 5.7K FIRST!" : "DESLIGUE 5.7K PRIMEIRO!", 0xF92Fu, 1400);
             } else {
-                char lb[280]; snprintf(lb, sizeof(lb), "TOGGLE_C5_ERR next=%d cp=(%s) mp=(%s)", next_og, d_cp, d_mp);
-                write_boot_status(lb); log_msg(lb);
-                show_osd_toast(&im, "OG TOGGLE ERR", 0xF00Fu, 1400);
+                int next_og = !og_active;
+                char d_cp[128] = "init", d_mp[128] = "init";
+                int ok = apply_og_state(&u, &im, fd_dmm, next_og ? 1 : 2, d_cp, sizeof(d_cp), d_mp, sizeof(d_mp));
+                if (ok) {
+                    og_active = next_og;
+                    og_mode_save(og_active);
+                    char lb[280]; snprintf(lb, sizeof(lb), "TOGGLE_C5 og=%d cp=(%s) mp=(%s)", og_active, d_cp, d_mp);
+                    write_boot_status(lb); log_msg(lb);
+                    show_osd_toast(&im, og_active ? "OPEN GATE 3:2 ON" : "OPEN GATE 16:9 OFF",
+                                   og_active ? 0x0F0Fu : 0x49FFu, 900);
+                    int rc_r = refresh_liveview_play_cycle(&u, &im);
+                    char rlb[96]; snprintf(rlb, sizeof(rlb), "AUTO_REFRESH_C5 rc=%d", rc_r);
+                    log_msg(rlb);
+                } else {
+                    char lb[280]; snprintf(lb, sizeof(lb), "TOGGLE_C5_ERR next=%d cp=(%s) mp=(%s)", next_og, d_cp, d_mp);
+                    write_boot_status(lb); log_msg(lb);
+                    show_osd_toast(&im, "OG TOGGLE ERR", 0xF00Fu, 1400);
+                }
             }
         }
         c5_prev = c5;
