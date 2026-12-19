@@ -1176,6 +1176,16 @@ static void run_on_camera_menu(struct uipc_t *u, struct im_t *im, int fd_dmm,
                                          lang_en ? "5.7K OFF (16:9 STOCK)" : "5.7K OFF (16:9 STOCK)");
                             }
                             log_msg(status);
+                            /* Render status briefly then auto-refresh live view! */
+                            render_suite_menu(canvas, sv0, sel, lang_en, *og_active, *og57_active, *pb_ok, *ssd_active, ssd_gb, status);
+                            for (int f = 0; f < 160 && !g_quit; f++) {
+                                blit_menu_card(fb0, canvas);
+                                blit_menu_card(fb1, canvas);
+                                usleep(8000u);
+                            }
+                            need_refresh = 1;
+                            open_flag = 0;
+                            break;
                         } else {
                             snprintf(status, sizeof(status), "%s", d57[0] ? d57 : "5.7K GUARD ERR");
                             log_msg(status);
