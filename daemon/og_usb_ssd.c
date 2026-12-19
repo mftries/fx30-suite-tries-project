@@ -1,59 +1,50 @@
-/* Sony ILME-FX3 (Ver. 7.02) Permanent USB-C 3.0 SSD Slot-2 Engine for /setting/opengated
+/* Sony ILME-FX30 (Ver. 6.01) Safe USB-C 3.0/3.2 SSD Slot-2 Engine for /setting/fx30_suited
  *
- * Hardware-verified on live FX3 7.02 (C0002/C0003.MP4 4K 10-bit 4:2:2 XAVC HS @ 113 Mbps):
- *   1. Ensures Sony stock USB3 Host + SCSI kmods are loaded from /usr/kmod/ (cold-boot safe).
- *   2. Wakes f10c0000.usb (power/control="on") + sets /dev/usb/buspwr role=2 (5V/900mA Source).
- *   3. Sends STOP (0xe304) -> SET_SPEED=6 (0x4001e30c) -> START_HOST (0xe306) to /dev/usb/otgcore:
- *      direct open() if free, else 2ms PTRACE_SYSCALL remote ioctl on im.elf's own otgcore FD.
- *   4. Redirects Slot 2 (/nondev/rm2, MCFG ID=0x1010) devinfo entry in im.elf's live
- *      libInfraMediaCommon.so RAM -> mcmn_drv_scsi_open + byte-verified 5-instruction RAM patch
- *      (direct "/dev/sda" open, 1 MB DMA, V90 720 Mbps, SDXC 0x8202).
- *   5. Leaves Slot 1 (/nondev/rm3), root[/nondev/rm2] hotplug, and dummy SD card 100% untouched.
+ * Zero ptrace on im.elf; full Sony BIONZ XR (4.9.337-scel) Type-C bring-up:
+ *   1. Beets DRP/Host: transient ioctl(/dev/usb/buspwr, 0xf20d, 2) (never holds FD open!)
+ *   2. CC1/CC2 5G/10G polarity:
+ *        /proc/udm/usb_beets "3\n" -> kmsg "Connected with CC1/CC2"
+ *        CC1 -> /proc/udm/usb_portMonitor "3\n", /proc/udm/fusb orientation=1
+ *        CC2 -> /proc/udm/usb_portMonitor "4\n", /proc/udm/fusb orientation=0
+ *   3. DWC3 Host activation: power/control="on" + /proc/udm/fusb "drd_flip\n"
+ *   4. Online-gated Slot 2 takeover: only patches devinfo[slot2] once /dev/sda is online;
+ *      explicitly verifies slot2 != slot1; reads USB link speed from /sys/bus/usb/devices.
+ *   5. Clean disarm / SIGTERM: sync(), unpatch Slot 2, drd_flip->0, orientation->0,
+ *      BUSPWR_ROLE_SINK=1UL, power/control="auto".
  */
 #define _GNU_SOURCE
 #include "og_usb_ssd.h"
 
 #include <ctype.h>
 #include <dirent.h>
-#include <elf.h>
 #include <errno.h>
 #include <fcntl.h>
 #include <linux/fs.h>
-#include <signal.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 #include <sys/ioctl.h>
-#include <sys/ptrace.h>
 #include <sys/stat.h>
 #include <sys/syscall.h>
-#include <sys/uio.h>
-#include <sys/wait.h>
 #include <unistd.h>
-
-#ifndef PTRACE_O_TRACESYSGOOD
-#define PTRACE_O_TRACESYSGOOD 1
-#endif
-#ifndef NT_PRSTATUS
-#define NT_PRSTATUS 1
-#endif
-#ifndef PTRACE_GETREGSET
-#define PTRACE_GETREGSET 0x4204
-#define PTRACE_SETREGSET 0x4205
-#endif
-#ifndef __NR_ioctl
-#define __NR_ioctl 29
-#endif
 
 #define USB_PWR_CTRL_PATH \
     "/sys/devices/platform/soc/f1080000.usbs/f10c0000.usb/power/control"
+#define FUSB_PROC_PATH            "/proc/udm/fusb"
+#define BEETS_PROC_PATH           "/proc/udm/usb_beets"
+#define PORTMON_PROC_PATH         "/proc/udm/usb_portMonitor"
+
+#define SYSLOG_ACTION_READ_ALL    3
+#define SYSLOG_ACTION_SIZE_BUFFER 10
 
 #define OTGCORE_IOCTL_STOP        0xe304UL
 #define OTGCORE_IOCTL_START_HOST  0xe306UL
 #define OTGCORE_IOCTL_SET_SPEED   0x4001e30cUL
 #define BUSPWR_IOCTL_SET_ROLE     0xf20dUL
+#define BUSPWR_ROLE_SINK          1UL
+#define BUSPWR_ROLE_DRP_HOST      2UL
 
-/* Verified FX3 7.02 libInfraMediaConfig.so + libInfraMediaCommon.so offsets */
+/* Verified FX30 6.01 libInfraMediaConfig.so + libInfraMediaCommon.so offsets */
 #define MCFG_SINGLETON_PTR_OFF    0x0001c478ULL
 #define MCMN_DEVINFO_PTR_OFF      0x00072520ULL
 #define MCMN_DEVINFO_CNT_OFF      0x0007250cULL
@@ -80,12 +71,20 @@
 #define MCMN_PATCH_TYPE_ORIG      0x52906000u
 #define MCMN_PATCH_TYPE_NEW       0x52904040u
 
-struct ssd_aarch64_regs {
-    uint64_t regs[31];
-    uint64_t sp;
-    uint64_t pc;
-    uint64_t pstate;
+static const struct { uint64_t off; uint32_t orig; uint32_t repl; } g_scsi_patches[5] = {
+    { MCMN_PATCH_ADRP_OFF, MCMN_PATCH_ADRP_ORIG, MCMN_PATCH_ADRP_NEW },
+    { MCMN_PATCH_ADD_OFF,  MCMN_PATCH_ADD_ORIG,  MCMN_PATCH_ADD_NEW  },
+    { MCMN_PATCH_XFER_OFF, MCMN_PATCH_XFER_ORIG, MCMN_PATCH_XFER_NEW },
+    { MCMN_PATCH_SPD_OFF,  MCMN_PATCH_SPD_ORIG,  MCMN_PATCH_SPD_NEW  },
+    { MCMN_PATCH_TYPE_OFF, MCMN_PATCH_TYPE_ORIG, MCMN_PATCH_TYPE_NEW },
 };
+
+static uint64_t g_orig_slot2_fn = 0;
+static int      g_slot2_patched = 0;
+static int      g_used_fusb     = 0;
+static int      g_host_brought  = 0;
+static int      g_miss_cnt      = 0;
+static int      g_held_otg_fd   = -1;
 
 static int mem_rd(int fd, uint64_t va, void *buf, size_t n) {
     return (fd >= 0 && pread(fd, buf, n, (off_t)va) == (ssize_t)n) ? 0 : -1;
@@ -156,7 +155,7 @@ static void ensure_usb_scsi_kmods(void) {
         if (kmod_is_loaded(mods[i].name)) continue;
         char path[96];
         snprintf(path, sizeof(path), "/usr/kmod/%s", mods[i].file);
-        int fd = open(path, O_RDONLY);
+        int fd = open(path, O_RDONLY | O_CLOEXEC);
         if (fd < 0) continue;
         struct stat st;
         if (fstat(fd, &st) == 0 && st.st_size > 0 && st.st_size < 4 * 1024 * 1024) {
@@ -173,178 +172,138 @@ static void ensure_usb_scsi_kmods(void) {
     }
 }
 
-static int write_sysfs_str(const char *path, const char *val) {
-    int fd = open(path, O_WRONLY);
+static int read_text_file(const char *path, char *buf, size_t cap) {
+    int fd = open(path, O_RDONLY | O_CLOEXEC);
+    if (fd < 0) return -1;
+    ssize_t n = read(fd, buf, cap - 1);
+    close(fd);
+    if (n < 0) return -2;
+    buf[n] = '\0';
+    return (int)n;
+}
+
+static int write_text_file(const char *path, const char *val) {
+    int fd = open(path, O_WRONLY | O_CLOEXEC);
     if (fd < 0) return -1;
     ssize_t n = write(fd, val, strlen(val));
     close(fd);
     return (n > 0) ? 0 : -2;
 }
 
-static int find_im_otgcore_fd(int im_pid) {
-    char fddir[64];
-    snprintf(fddir, sizeof(fddir), "/proc/%d/fd", im_pid);
-    DIR *fd_d = opendir(fddir);
-    if (!fd_d) return -1;
-    int found = -1;
-    struct dirent *fde;
-    while ((fde = readdir(fd_d)) != NULL) {
-        if (fde->d_name[0] < '0' || fde->d_name[0] > '9') continue;
-        char lp[96], dst[128];
-        snprintf(lp, sizeof(lp), "%s/%s", fddir, fde->d_name);
-        ssize_t n = readlink(lp, dst, sizeof(dst) - 1);
-        if (n > 0) {
-            dst[n] = '\0';
-            if (strstr(dst, "otgcore")) {
-                found = atoi(fde->d_name);
-                break;
-            }
-        }
-    }
-    closedir(fd_d);
-    return found;
+static int buspwr_set_role(unsigned long role) {
+    int fd = open("/dev/usb/buspwr", O_RDWR | O_CLOEXEC);
+    if (fd < 0) return -1;
+    int rc = ioctl(fd, BUSPWR_IOCTL_SET_ROLE, role);
+    close(fd);
+    return (rc == 0) ? 0 : -2;
 }
 
-static uint64_t find_im_svc0_addr(int im_pid, int fd_mem) {
-    char mp[64];
-    snprintf(mp, sizeof(mp), "/proc/%d/maps", im_pid);
-    FILE *f = fopen(mp, "r");
-    if (!f) return 0;
-    char line[512];
-    uint64_t svc_va = 0;
-    uint32_t buf[1024];
-    while (fgets(line, sizeof(line), f)) {
-        if (!strstr(line, " r-xp ")) continue;
-        if (!strstr(line, "libc-") && !strstr(line, "libc.so")) continue;
-        unsigned long long s = 0, e = 0;
-        if (sscanf(line, "%llx-%llx", &s, &e) != 2 || e <= s) continue;
-        uint64_t scan_end = s + 256ULL * 1024ULL;
-        if (scan_end > e) scan_end = e;
-        for (uint64_t va = s; va + sizeof(buf) <= scan_end; va += sizeof(buf)) {
-            if (mem_rd(fd_mem, va, buf, sizeof(buf)) != 0) break;
-            for (size_t i = 0; i < sizeof(buf) / 4u; i++) {
-                if (buf[i] == 0xd4000001u) {
-                    svc_va = va + (uint64_t)i * 4ULL;
-                    break;
-                }
-            }
-            if (svc_va) break;
-        }
-        if (svc_va) break;
+static int fusb_read_state(int *out_drd, int *out_orient) {
+    char buf[2048];
+    if (read_text_file(FUSB_PROC_PATH, buf, sizeof(buf)) < 0) return -1;
+    const char *p = strstr(buf, "extcon drd=");
+    if (!p) return -1;
+    if (out_drd) *out_drd = atoi(p + 11) ? 1 : 0;
+    if (out_orient) {
+        const char *o = strstr(buf, "extcon typec orientation=");
+        *out_orient = o ? (atoi(o + 25) ? 1 : 0) : 0;
     }
-    fclose(f);
-    return svc_va;
-}
-
-static int ptrace_run_ioctl(pid_t tid, uint64_t svc_va, const struct ssd_aarch64_regs *base_regs,
-                            int fd, unsigned long req, uint64_t arg, long *out_ret) {
-    struct ssd_aarch64_regs r = *base_regs;
-    r.pc = svc_va;
-    r.regs[0] = (uint64_t)(int64_t)fd;
-    r.regs[1] = (uint64_t)req;
-    r.regs[2] = arg;
-    r.regs[8] = (uint64_t)__NR_ioctl;
-    struct iovec iov = { .iov_base = &r, .iov_len = sizeof(r) };
-    if (ptrace(PTRACE_SETREGSET, tid, (void *)(uintptr_t)NT_PRSTATUS, &iov) != 0) return -1;
-
-    for (int phase = 0; phase < 2; phase++) {
-        int sig = 0;
-        for (int guard = 0; guard < 16; guard++) {
-            if (ptrace(PTRACE_SYSCALL, tid, NULL, (void *)(uintptr_t)sig) != 0) return -2;
-            int st = 0;
-            if (waitpid(tid, &st, __WALL) < 0) return -3;
-            if (!WIFSTOPPED(st)) return -4;
-            int ws = WSTOPSIG(st);
-            if (ws == (SIGTRAP | 0x80)) break;
-            sig = (ws == SIGSTOP || ws == SIGTRAP) ? 0 : ws;
-        }
-    }
-    if (ptrace(PTRACE_GETREGSET, tid, (void *)(uintptr_t)NT_PRSTATUS, &iov) != 0) return -5;
-    if (out_ret) *out_ret = (long)(int64_t)r.regs[0];
     return 0;
 }
 
-static int remote_otgcore_start_host(int im_pid, int fd_mem, int im_fd) {
-    uint64_t svc_va = find_im_svc0_addr(im_pid, fd_mem);
-    if (!svc_va) return -10;
+static int fusb_set_drd(int want_host) {
+    int cur = 0;
+    if (fusb_read_state(&cur, NULL) < 0) return -1;
+    if (cur == want_host) return 0;
+    return write_text_file(FUSB_PROC_PATH, "drd_flip\n");
+}
 
-    pid_t chosen = -1;
-    struct ssd_aarch64_regs orig_regs;
-    memset(&orig_regs, 0, sizeof(orig_regs));
-    int was_erestart = 0;
-
-    char taskdir[64];
-    snprintf(taskdir, sizeof(taskdir), "/proc/%d/task", im_pid);
-    DIR *td = opendir(taskdir);
-    pid_t cand[24];
-    int ncand = 0;
-    if (td) {
-        struct dirent *de;
-        while ((de = readdir(td)) != NULL && ncand < 24) {
-            if (de->d_name[0] < '0' || de->d_name[0] > '9') continue;
-            pid_t t = (pid_t)atoi(de->d_name);
-            if (t > 1) cand[ncand++] = t;
-        }
-        closedir(td);
-    }
-    if (ncand == 0) cand[ncand++] = (pid_t)im_pid;
-
-    for (int pass = 0; pass < 2 && chosen < 0; pass++) {
-        for (int i = 0; i < ncand; i++) {
-            pid_t t = cand[i];
-            if (ptrace(PTRACE_ATTACH, t, NULL, NULL) != 0) continue;
-            int st = 0;
-            if (waitpid(t, &st, __WALL) < 0 || !WIFSTOPPED(st)) {
-                ptrace(PTRACE_DETACH, t, NULL, NULL);
-                continue;
-            }
-            struct ssd_aarch64_regs rr;
-            struct iovec iov = { .iov_base = &rr, .iov_len = sizeof(rr) };
-            if (ptrace(PTRACE_GETREGSET, t, (void *)(uintptr_t)NT_PRSTATUS, &iov) != 0) {
-                ptrace(PTRACE_DETACH, t, NULL, NULL);
-                continue;
-            }
-            int64_t x0 = (int64_t)rr.regs[0];
-            int er = (x0 <= -512 && x0 >= -516);
-            if (pass == 0 && er) {
-                ptrace(PTRACE_DETACH, t, NULL, NULL);
-                continue;
-            }
-            chosen = t;
-            orig_regs = rr;
-            was_erestart = er;
-            break;
-        }
-    }
-    if (chosen < 0) return -11;
-
-    (void)ptrace(PTRACE_SETOPTIONS, chosen, NULL, (void *)(uintptr_t)PTRACE_O_TRACESYSGOOD);
-
-    uint64_t scratch = (orig_regs.sp - 128ULL) & ~15ULL;
-    uint8_t saved[16], payload[16];
-    memset(saved, 0, sizeof(saved));
-    memset(payload, 0, sizeof(payload));
-    payload[0] = 6u;
-    long r0 = -1, r1 = -1, r2 = -1;
-    int rc = -12;
-    if (mem_rd(fd_mem, scratch, saved, sizeof(saved)) == 0 &&
-        mem_wr(fd_mem, scratch, payload, sizeof(payload)) == 0) {
-        int e0 = ptrace_run_ioctl(chosen, svc_va, &orig_regs, im_fd, OTGCORE_IOCTL_STOP, 0ULL, &r0);
-        int e1 = (e0 == 0) ? ptrace_run_ioctl(chosen, svc_va, &orig_regs, im_fd, OTGCORE_IOCTL_SET_SPEED, scratch, &r1) : -1;
-        int e2 = (e1 == 0) ? ptrace_run_ioctl(chosen, svc_va, &orig_regs, im_fd, OTGCORE_IOCTL_START_HOST, 0ULL, &r2) : -1;
-        (void)mem_wr(fd_mem, scratch, saved, sizeof(saved));
-        rc = (e0 == 0 && e1 == 0 && e2 == 0 && r2 == 0) ? 0 : -13;
-    }
-
-    if (was_erestart) orig_regs.regs[0] = (uint64_t)(int64_t)-4;
-    struct iovec iov = { .iov_base = &orig_regs, .iov_len = sizeof(orig_regs) };
-    (void)ptrace(PTRACE_SETREGSET, chosen, (void *)(uintptr_t)NT_PRSTATUS, &iov);
-    (void)ptrace(PTRACE_DETACH, chosen, NULL, NULL);
+static int fusb_set_orientation(int want_orient) {
+    int cur = 0;
+    if (fusb_read_state(NULL, &cur) < 0) return -1;
+    if (cur == want_orient) return 0;
+    int rc = write_text_file(FUSB_PROC_PATH, "typec_flip\n");
+    usleep(120000u);
     return rc;
 }
 
-static void discover_slot2_path(int fd_mem, uint64_t mcfg_base, char *out_path, size_t cap) {
-    snprintf(out_path, cap, "/nondev/rm2");
+/* Query Beets Type-C CC lane: returns 1 (CC1), 2 (CC2), or 0 (none/unavailable). */
+static uint8_t beets_query_cc_lane(void) {
+    if (write_text_file(BEETS_PROC_PATH, "3\n") < 0) return 0u;
+    usleep(160000u);
+    long sz = syscall(SYS_syslog, SYSLOG_ACTION_SIZE_BUFFER, NULL, 0);
+    if (sz <= 0 || sz > 2 * 1024 * 1024) sz = 256 * 1024;
+    char *kbuf = (char *)malloc((size_t)sz + 1);
+    if (!kbuf) return 0u;
+    long n = syscall(SYS_syslog, SYSLOG_ACTION_READ_ALL, kbuf, (int)sz);
+    uint8_t lane = 0u;
+    if (n > 0) {
+        kbuf[n] = '\0';
+        const char *last_conn = NULL, *last_disc = NULL, *p = kbuf;
+        while ((p = strstr(p, "USB Beets IF Driver: Connected with CC")) != NULL) {
+            last_conn = p;
+            p += 38;
+        }
+        p = kbuf;
+        while ((p = strstr(p, "USB Beets IF Driver: Disconnected")) != NULL) {
+            last_disc = p;
+            p += 33;
+        }
+        if (last_conn && (!last_disc || last_conn > last_disc)) {
+            char ch = last_conn[38];
+            if (ch == '1') lane = 1u;
+            else if (ch == '2') lane = 2u;
+        }
+    }
+    free(kbuf);
+    return lane;
+}
+
+static uint32_t probe_usb_speed_mbps(void) {
+    DIR *dir = opendir("/sys/bus/usb/devices");
+    if (!dir) return 0u;
+    uint32_t spd = 0u;
+    struct dirent *de;
+    char rel[256], buf[64];
+    while ((de = readdir(dir)) != NULL) {
+        if (de->d_name[0] == '.') continue;
+        snprintf(rel, sizeof(rel), "/sys/bus/usb/devices/%s/idVendor", de->d_name);
+        if (read_text_file(rel, buf, sizeof(buf)) < 0) continue;
+        unsigned long vid = strtoul(buf, NULL, 16);
+        if (vid == 0x1d6bUL || vid == 0) continue;
+        snprintf(rel, sizeof(rel), "/sys/bus/usb/devices/%s/speed", de->d_name);
+        if (read_text_file(rel, buf, sizeof(buf)) >= 0) {
+            spd = (uint32_t)strtoul(buf, NULL, 10);
+            if (spd > 0) break;
+        }
+    }
+    closedir(dir);
+    return spd;
+}
+
+static void bringup_host_for_cc(uint8_t cc_lane) {
+    if (cc_lane == 1u) {
+        (void)write_text_file(PORTMON_PROC_PATH, "3\n");
+        usleep(120000u);
+        (void)fusb_set_orientation(1);
+    } else if (cc_lane == 2u) {
+        (void)write_text_file(PORTMON_PROC_PATH, "4\n");
+        usleep(120000u);
+        (void)fusb_set_orientation(0);
+    }
+    (void)write_text_file(USB_PWR_CTRL_PATH, "on");
+    usleep(120000u);
+    if (fusb_set_drd(1) == 0) {
+        g_used_fusb = 1;
+        g_host_brought = 1;
+    }
+}
+
+static void discover_slot_paths(int fd_mem, uint64_t mcfg_base,
+                                char *slot1_path, size_t cap1,
+                                char *slot2_path, size_t cap2) {
+    snprintf(slot1_path, cap1, "/nondev/rm3");
+    snprintf(slot2_path, cap2, "/nondev/rm2");
     if (!mcfg_base) return;
     uint64_t ins = 0, tbl = 0;
     if (mem_rd64(fd_mem, mcfg_base + MCFG_SINGLETON_PTR_OFF, &ins) != 0 || ins < 0x10000ULL ||
@@ -355,25 +314,17 @@ static void discover_slot2_path(int fd_mem, uint64_t mcfg_base, char *out_path, 
         char path[24];
         memset(path, 0, sizeof(path));
         if (mem_rd32(fd_mem, ent + 0x00ULL, &mid) != 0) continue;
-        if (mid == 0x1010u && mem_rd(fd_mem, ent + 0x08ULL, path, 20) == 0 && path[0] == '/') {
-            path[20] = '\0';
-            snprintf(out_path, cap, "%s", path);
-            return;
-        }
+        if (mem_rd(fd_mem, ent + 0x08ULL, path, 20) != 0 || path[0] != '/') continue;
+        path[20] = '\0';
+        if (mid == 0x1000u) snprintf(slot1_path, cap1, "%s", path);
+        if (mid == 0x1010u) snprintf(slot2_path, cap2, "%s", path);
     }
 }
 
-static const struct { uint64_t off; uint32_t orig; uint32_t repl; } g_scsi_patches[5] = {
-    { MCMN_PATCH_ADRP_OFF, MCMN_PATCH_ADRP_ORIG, MCMN_PATCH_ADRP_NEW },
-    { MCMN_PATCH_ADD_OFF,  MCMN_PATCH_ADD_ORIG,  MCMN_PATCH_ADD_NEW  },
-    { MCMN_PATCH_XFER_OFF, MCMN_PATCH_XFER_ORIG, MCMN_PATCH_XFER_NEW },
-    { MCMN_PATCH_SPD_OFF,  MCMN_PATCH_SPD_ORIG,  MCMN_PATCH_SPD_NEW  },
-    { MCMN_PATCH_TYPE_OFF, MCMN_PATCH_TYPE_ORIG, MCMN_PATCH_TYPE_NEW },
-};
-
 static int patch_slot2_in_ram(int fd_mem, uint64_t mcmn_base, uint64_t mcfg_base) {
-    char slot2_path[24];
-    discover_slot2_path(fd_mem, mcfg_base, slot2_path, sizeof(slot2_path));
+    char slot1_path[24], slot2_path[24];
+    discover_slot_paths(fd_mem, mcfg_base, slot1_path, sizeof(slot1_path), slot2_path, sizeof(slot2_path));
+    if (strcmp(slot1_path, slot2_path) == 0) return -19;
 
     uint64_t dev_arr = 0;
     uint32_t dev_cnt = 0;
@@ -392,6 +343,10 @@ static int patch_slot2_in_ram(int fd_mem, uint64_t mcmn_base, uint64_t mcfg_base
         char name[32];
         if (mem_rd_cstr(fd_mem, name_ptr, name, sizeof(name)) != 0) continue;
         if (strcmp(name, slot2_path) == 0) {
+            uint64_t cur_fn = 0;
+            if (mem_rd64(fd_mem, ent + 0x18ULL, &cur_fn) == 0 && cur_fn != fn_scsi_open && !g_orig_slot2_fn) {
+                g_orig_slot2_fn = cur_fn;
+            }
             if (mem_wr64(fd_mem, ent + 0x18ULL, fn_scsi_open) == 0) dev_patched++;
         }
     }
@@ -404,18 +359,66 @@ static int patch_slot2_in_ram(int fd_mem, uint64_t mcmn_base, uint64_t mcfg_base
         if (cur != g_scsi_patches[i].orig) return -23;
         if (mem_wr32(fd_mem, mcmn_base + g_scsi_patches[i].off, g_scsi_patches[i].repl) != 0) return -24;
     }
+    g_slot2_patched = 1;
     return 0;
 }
 
+static void unpatch_slot2_in_ram(int im_pid) {
+    uint64_t mcmn = 0, mcfg = 0;
+    if (find_im_libs(im_pid, &mcmn, &mcfg) != 0) {
+        g_slot2_patched = 0;
+        return;
+    }
+    char mp[64];
+    snprintf(mp, sizeof(mp), "/proc/%d/mem", im_pid);
+    int fd_mem = open(mp, O_RDWR | O_CLOEXEC);
+    if (fd_mem < 0) {
+        g_slot2_patched = 0;
+        return;
+    }
+
+    if (g_orig_slot2_fn) {
+        char slot1_path[24], slot2_path[24];
+        discover_slot_paths(fd_mem, mcfg, slot1_path, sizeof(slot1_path), slot2_path, sizeof(slot2_path));
+        uint64_t dev_arr = 0; uint32_t dev_cnt = 0;
+        if (mem_rd64(fd_mem, mcmn + MCMN_DEVINFO_PTR_OFF, &dev_arr) == 0 &&
+            mem_rd32(fd_mem, mcmn + MCMN_DEVINFO_CNT_OFF, &dev_cnt) == 0 &&
+            dev_arr >= 0x10000ULL && dev_cnt <= 128u) {
+            for (uint32_t i = 0; i < dev_cnt; i++) {
+                uint64_t ent = dev_arr + (uint64_t)i * 0x20ULL;
+                uint64_t name_ptr = 0; char name[32];
+                if (mem_rd64(fd_mem, ent, &name_ptr) == 0 &&
+                    mem_rd_cstr(fd_mem, name_ptr, name, sizeof(name)) == 0 &&
+                    strcmp(name, slot2_path) == 0) {
+                    (void)mem_wr64(fd_mem, ent + 0x18ULL, g_orig_slot2_fn);
+                }
+            }
+        }
+    }
+    for (int i = 0; i < 5; i++) {
+        uint32_t cur = 0;
+        if (mem_rd32(fd_mem, mcmn + g_scsi_patches[i].off, &cur) == 0 &&
+            cur == g_scsi_patches[i].repl) {
+            (void)mem_wr32(fd_mem, mcmn + g_scsi_patches[i].off, g_scsi_patches[i].orig);
+        }
+    }
+    close(fd_mem);
+    g_slot2_patched = 0;
+}
+
+/* Read /sys/block/sda/size (pure sysfs — NEVER opens /dev/sda while im.elf is recording!) */
 int og_usb_ssd_check_drive(uint32_t *out_gb) {
     if (out_gb) *out_gb = 0;
-    int fd = open("/dev/sda", O_RDONLY);
-    if (fd < 0) return 0;
-    uint64_t bytes = 0;
-    int ok = (ioctl(fd, BLKGETSIZE64, &bytes) == 0 && bytes > 0);
-    close(fd);
-    if (!ok) return 0;
-    if (out_gb) *out_gb = (uint32_t)((bytes + (1ULL << 29)) >> 30);
+    char buf[64];
+    if (read_text_file("/sys/block/sda/size", buf, sizeof(buf)) < 0) return 0;
+    unsigned long long sectors = strtoull(buf, NULL, 10);
+    if (sectors == 0ULL) return 0;
+    struct stat sb;
+    if (stat("/dev/sda", &sb) != 0) return 0;
+    if (out_gb) {
+        uint64_t bytes = (uint64_t)sectors * 512ULL;
+        *out_gb = (uint32_t)((bytes + (1ULL << 29)) >> 30);
+    }
     return 1;
 }
 
@@ -427,7 +430,7 @@ int og_usb_ssd_selfcheck(int im_pid, char *diag, size_t diag_cap) {
     }
     char mp[64];
     snprintf(mp, sizeof(mp), "/proc/%d/mem", im_pid);
-    int fd = open(mp, O_RDONLY);
+    int fd = open(mp, O_RDONLY | O_CLOEXEC);
     if (fd < 0) {
         snprintf(diag, diag_cap, "no_im_mem");
         return -2;
@@ -440,19 +443,23 @@ int og_usb_ssd_selfcheck(int im_pid, char *diag, size_t diag_cap) {
             ok5++;
         }
     }
-    char slot2[24];
-    discover_slot2_path(fd, mcfg, slot2, sizeof(slot2));
-    uint64_t svc = find_im_svc0_addr(im_pid, fd);
+    char slot1[24], slot2[24];
+    discover_slot_paths(fd, mcfg, slot1, sizeof(slot1), slot2, sizeof(slot2));
     close(fd);
-    snprintf(diag, diag_cap, "mcmn=0x%llx slot2=%s guards=%d/5 svc=0x%llx",
-             (unsigned long long)mcmn, slot2, ok5, (unsigned long long)svc);
-    return (ok5 == 5 && svc != 0) ? 0 : -3;
+    int fusb_drd = -1;
+    (void)fusb_read_state(&fusb_drd, NULL);
+    int has_beets = (access(BEETS_PROC_PATH, W_OK) == 0) ? 1 : 0;
+    snprintf(diag, diag_cap, "mcmn=0x%llx s1=%s s2=%s guards=%d/5 fusb=%d beets=%d",
+             (unsigned long long)mcmn, slot1, slot2, ok5, fusb_drd, has_beets);
+    return (ok5 == 5 && strcmp(slot1, slot2) != 0) ? 0 : -3;
 }
 
-/* Keep direct buspwr / otgcore FDs open for the duration of the shoot so kernel release()
- * handlers never tear down 5V/900mA Source VBUS or SuperSpeed Host mode. */
-static int g_held_bp_fd = -1;
-static int g_held_otg_fd = -1;
+static void format_ready_msg(char *out_msg, size_t out_cap, uint32_t gb, uint32_t spd) {
+    if (spd >= 10000u) snprintf(out_msg, out_cap, "SSD %uGB 10G - INSIRA SD2", gb);
+    else if (spd >= 5000u) snprintf(out_msg, out_cap, "SSD %uGB 5G - INSIRA SD2", gb);
+    else if (spd > 0u) snprintf(out_msg, out_cap, "SSD %uGB %uM - INSIRA SD2", gb, spd);
+    else snprintf(out_msg, out_cap, "SSD %uGB - INSIRA SD2", gb);
+}
 
 int og_usb_ssd_arm(int im_pid, char *out_msg, size_t out_cap) {
     uint64_t mcmn = 0, mcfg = 0;
@@ -460,58 +467,134 @@ int og_usb_ssd_arm(int im_pid, char *out_msg, size_t out_cap) {
         snprintf(out_msg, out_cap, "USB SSD ERR: NO LIBS");
         return -1;
     }
-    char mp[64];
-    snprintf(mp, sizeof(mp), "/proc/%d/mem", im_pid);
-    int fd_mem = open(mp, O_RDWR);
-    if (fd_mem < 0) {
-        snprintf(out_msg, out_cap, "USB SSD ERR: MEM");
-        return -2;
-    }
 
-    /* 1. Cold-boot safety: ensure all 7 Sony USB3 Host + SCSI kmods are loaded */
     ensure_usb_scsi_kmods();
+    g_host_brought = 0;
 
-    /* 2. Wake USB3 controller + enable 5V/900mA Source VBUS */
-    (void)write_sysfs_str(USB_PWR_CTRL_PATH, "on");
-    if (g_held_bp_fd < 0) g_held_bp_fd = open("/dev/usb/buspwr", O_RDWR);
-    if (g_held_bp_fd >= 0) {
-        (void)ioctl(g_held_bp_fd, BUSPWR_IOCTL_SET_ROLE, 2UL);
+    /* 1. Enable Beets DRP/Host 5V VBUS (transient FD!) */
+    (void)buspwr_set_role(BUSPWR_ROLE_DRP_HOST);
+    usleep(250000u);
+
+    /* 2. Check if SSD is already plugged in (CC1/CC2) and bring up SuperSpeed Host */
+    int fusb_ok = (fusb_read_state(NULL, NULL) == 0);
+    if (fusb_ok) {
+        g_used_fusb = 1;
+        uint8_t cc = beets_query_cc_lane();
+        if (cc != 0u) {
+            bringup_host_for_cc(cc);
+            /* Wait up to 3.0s for /dev/sda enumeration */
+            for (int t = 0; t < 15; t++) {
+                uint32_t gb = 0;
+                if (og_usb_ssd_check_drive(&gb)) {
+                    char mp[64];
+                    snprintf(mp, sizeof(mp), "/proc/%d/mem", im_pid);
+                    int fd_mem = open(mp, O_RDWR | O_CLOEXEC);
+                    if (fd_mem >= 0) {
+                        int prc = patch_slot2_in_ram(fd_mem, mcmn, mcfg);
+                        close(fd_mem);
+                        if (prc == 0) {
+                            format_ready_msg(out_msg, out_cap, gb, probe_usb_speed_mbps());
+                            return 0;
+                        }
+                    }
+                    break;
+                }
+                usleep(200000u);
+            }
+        }
+        snprintf(out_msg, out_cap, "USB-C SSD ON - PLUGUE SSD");
+        return 0;
     }
-    usleep(300000u);
 
-    /* 3. Start SuperSpeed USB 3.0 Host (direct open if free, else remote ioctl on im.elf FD) */
-    int host_rc = -1;
-    if (g_held_otg_fd < 0) g_held_otg_fd = open("/dev/usb/otgcore", O_RDWR);
+    /* Fallback only if /proc/udm/fusb does not exist */
+    (void)write_text_file(USB_PWR_CTRL_PATH, "on");
+    if (g_held_otg_fd < 0) g_held_otg_fd = open("/dev/usb/otgcore", O_RDWR | O_CLOEXEC);
     if (g_held_otg_fd >= 0) {
         (void)ioctl(g_held_otg_fd, OTGCORE_IOCTL_STOP);
         uint8_t mode = 6u;
         (void)ioctl(g_held_otg_fd, OTGCORE_IOCTL_SET_SPEED, &mode);
-        host_rc = ioctl(g_held_otg_fd, OTGCORE_IOCTL_START_HOST);
-    } else {
-        int im_otg_fd = find_im_otgcore_fd(im_pid);
-        if (im_otg_fd >= 0) {
-            host_rc = remote_otgcore_start_host(im_pid, fd_mem, im_otg_fd);
+        if (ioctl(g_held_otg_fd, OTGCORE_IOCTL_START_HOST) == 0) {
+            g_host_brought = 1;
+            snprintf(out_msg, out_cap, "USB-C SSD ON - PLUGUE SSD");
+            return 0;
         }
+        close(g_held_otg_fd);
+        g_held_otg_fd = -1;
     }
-    if (host_rc != 0) {
-        close(fd_mem);
-        snprintf(out_msg, out_cap, "USB SSD ERR: HOST %d", host_rc);
-        return -3;
-    }
+    (void)buspwr_set_role(BUSPWR_ROLE_SINK);
+    (void)write_text_file(USB_PWR_CTRL_PATH, "auto");
+    snprintf(out_msg, out_cap, "USB SSD ERR: HOST BUSY");
+    return -3;
+}
 
-    /* 4. Patch Slot 2 (/nondev/rm2) -> direct /dev/sda (1MB DMA, SDXC, V90) in RAM */
-    int prc = patch_slot2_in_ram(fd_mem, mcmn, mcfg);
-    close(fd_mem);
-    if (prc != 0) {
-        snprintf(out_msg, out_cap, "USB SSD ERR: SLOT %d", prc);
-        return prc;
+int og_usb_ssd_poll(int im_pid, uint32_t *out_gb, uint32_t *out_speed_mbps) {
+    if (out_gb) *out_gb = 0;
+    if (out_speed_mbps) *out_speed_mbps = 0;
+
+    /* If host hasn't brought up CC lane yet, check Beets for newly plugged SSD */
+    if (g_used_fusb && !g_host_brought) {
+        uint8_t cc = beets_query_cc_lane();
+        if (cc != 0u) {
+            bringup_host_for_cc(cc);
+        }
     }
 
     uint32_t gb = 0;
-    if (og_usb_ssd_check_drive(&gb)) {
-        snprintf(out_msg, out_cap, "SSD READY: %u GB", gb);
-    } else {
-        snprintf(out_msg, out_cap, "USB-C SSD HOST ON");
+    int present = og_usb_ssd_check_drive(&gb);
+    if (out_gb) *out_gb = gb;
+
+    if (present) {
+        g_miss_cnt = 0;
+        if (!g_slot2_patched) {
+            uint64_t mcmn = 0, mcfg = 0;
+            if (find_im_libs(im_pid, &mcmn, &mcfg) == 0) {
+                char mp[64];
+                snprintf(mp, sizeof(mp), "/proc/%d/mem", im_pid);
+                int fd_mem = open(mp, O_RDWR | O_CLOEXEC);
+                if (fd_mem >= 0) {
+                    int prc = patch_slot2_in_ram(fd_mem, mcmn, mcfg);
+                    close(fd_mem);
+                    if (prc == 0) {
+                        if (out_speed_mbps) *out_speed_mbps = probe_usb_speed_mbps();
+                        return 1;
+                    }
+                }
+            }
+        }
+    } else if (g_slot2_patched) {
+        /* Require 3 consecutive misses (3s) before unpatching Slot 2;
+         * NEVER tear down DWC3 Host automatically mid-session! */
+        g_miss_cnt++;
+        if (g_miss_cnt >= 3) {
+            g_miss_cnt = 0;
+            unpatch_slot2_in_ram(im_pid);
+            return -1;
+        }
     }
+    return 0;
+}
+
+int og_usb_ssd_disarm(int im_pid, char *out_msg, size_t out_cap) {
+    sync();
+    unpatch_slot2_in_ram(im_pid);
+
+    if (g_used_fusb) {
+        (void)fusb_set_drd(0);
+        usleep(600000u);
+        (void)fusb_set_orientation(0);
+        g_used_fusb = 0;
+    }
+    g_host_brought = 0;
+
+    if (g_held_otg_fd >= 0) {
+        (void)ioctl(g_held_otg_fd, OTGCORE_IOCTL_STOP);
+        close(g_held_otg_fd);
+        g_held_otg_fd = -1;
+    }
+
+    (void)buspwr_set_role(BUSPWR_ROLE_SINK);
+    (void)write_text_file(USB_PWR_CTRL_PATH, "auto");
+
+    if (out_msg && out_cap > 0) snprintf(out_msg, out_cap, "USB-C SSD OFF (SD)");
     return 0;
 }
