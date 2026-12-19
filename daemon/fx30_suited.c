@@ -943,6 +943,66 @@ static int apply_og57_ram(struct uipc_t *u, struct im_t *im, int fd_dmm, int ena
     return ok;
 }
 
+/* ---- Clear 5.7K RAM residue + Verify/Reset NVRAM CamShadow 0x0155d630 -> 0 ---- */
+static int clear_nvram_and_57k(struct uipc_t *u, struct im_t *im, int fd_dmm, int lang_en, char *diag, size_t dcap) {
+    uint32_t did = 0; uint64_t dp = uipc_dmm_alloc(u, 0x1000u, &did);
+    int fd_dma = (dp && did) ? open("/dev/pcidma", O_RDWR) : -1;
+    void *dm = MAP_FAILED; uint8_t *dva = NULL; size_t dlen = 0;
+    if (fd_dma >= 0) {
+        uint64_t pg = dp & ~0xFFFULL, po = dp - pg;
+        dlen = (size_t)((po + 0x1000u + 0xFFFULL) & ~0xFFFULL);
+        dm = mmap(NULL, dlen, PROT_READ | PROT_WRITE, MAP_SHARED, fd_dmm, (off_t)pg);
+        if (dm != MAP_FAILED) dva = (uint8_t *)dm + po;
+    }
+    if (!dva) {
+        if (fd_dma >= 0) close(fd_dma);
+        if (did) uipc_dmm_free(u, did);
+        snprintf(diag, dcap, "DMA_ERR");
+        return 0;
+    }
+
+    /* 1. Restore any 5.7K RAM residue in av-cam, libmpr, and cpapp-b back to 100% stock */
+    char d_mp[64] = "", d_cp[96] = "";
+    (void)og57_apply_mp(im, 0, d_mp, sizeof(d_mp));
+    for (size_t i = 0; i < sizeof(og57cp_words) / sizeof(og57cp_words[0]); i++) {
+        uint8_t cur4[4];
+        if (cp_read(u, fd_dma, dp, dva, og57cp_words[i].address, cur4, 4u) == 0 &&
+            memcmp(cur4, og57cp_words[i].changed, 4u) == 0) {
+            (void)cp_write(u, fd_dma, dp, dva, og57cp_words[i].address, og57cp_words[i].stock, 4u);
+        }
+    }
+    for (size_t i = 0; i < sizeof(og57n_delta) / sizeof(og57n_delta[0]); i++) {
+        uint8_t cur4[4];
+        if (cp_read(u, fd_dma, dp, dva, og57n_delta[i].address, cur4, 4u) == 0 &&
+            memcmp(cur4, og57n_delta[i].changed, 4u) == 0) {
+            (void)cp_write(u, fd_dma, dp, dva, og57n_delta[i].address, og57n_delta[i].stock, 4u);
+        }
+    }
+    (void)og38_check_or_apply_cp(u, fd_dma, dp, dva, 2, d_cp, sizeof(d_cp));
+
+    /* 2. Check & reset CamShadow NVRAM 0x0155d630 -> 0x00000000 (K17 recovery) */
+    uint8_t nv[4] = { 0, 0, 0, 0 };
+    uint8_t z4[4] = { 0, 0, 0, 0 };
+    int was_dirty = 0;
+    if (cp_read(u, fd_dma, dp, dva, 0x0155d630u, nv, 4u) == 0) {
+        if (memcmp(nv, z4, 4u) != 0) {
+            was_dirty = 1;
+            (void)cp_write(u, fd_dma, dp, dva, 0x0155d630u, z4, 4u);
+        }
+    }
+
+    if (dm != MAP_FAILED) munmap(dm, dlen);
+    if (fd_dma >= 0) close(fd_dma);
+    if (did) uipc_dmm_free(u, did);
+
+    if (was_dirty) {
+        snprintf(diag, dcap, "%s", lang_en ? "NVRAM RESET=0! POWER OFF" : "NVRAM ZERADA! DESLIGUE");
+    } else {
+        snprintf(diag, dcap, "%s", lang_en ? "5.7K+NVRAM CLEAN (0)!" : "5.7K+NVRAM LIMPOS (0)!");
+    }
+    return 1;
+}
+
 /* ---- TRIES PROJECT On-Camera Menu (100% read-only on im.elf, opened via Center OK >= 1.0s) ---- */
 static void m_rect(uint16_t *fb, uint32_t x, uint32_t y, uint32_t w, uint32_t h, uint16_t col) {
     if (x >= OSD_W || y >= OSD_H) return;
@@ -998,27 +1058,29 @@ static void render_suite_menu(uint16_t *dst, const uint16_t *bg, int sel, int la
     m_text(dst, cx + 14u, cy + 11u, 2u, c_amb, "TRIES PROJECT");
     m_text(dst, cx + 216u, cy + 11u, 2u, c_wht, "FX30 RAM MENU");
 
-    const char *labels_pt[7] = {
+    const char *labels_pt[8] = {
         "1. OPEN GATE 3.8K",
         "2. 5.7K (XAVC S 4K)",
         "3. USB-C SSD 10G",
         "4. PLAYBACK 3:2",
         "5. ATUALIZAR TELA",
-        "6. IDIOMA / LANG",
-        "7. FECHAR MENU"
+        "6. LIMPAR NVRAM/5.7K",
+        "7. IDIOMA / LANG",
+        "8. FECHAR MENU"
     };
-    const char *labels_en[7] = {
+    const char *labels_en[8] = {
         "1. OPEN GATE 3.8K",
         "2. 5.7K (XAVC S 4K)",
         "3. USB-C SSD 10G",
         "4. PLAYBACK 3:2",
         "5. REFRESH VIEW",
-        "6. LANGUAGE",
-        "7. CLOSE MENU"
+        "6. CLEAR NVRAM/5.7K",
+        "7. LANGUAGE",
+        "8. CLOSE MENU"
     };
     const char *const *labels = lang_en ? labels_en : labels_pt;
 
-    char vals[7][20];
+    char vals[8][20];
     if (og57_on) snprintf(vals[0], sizeof(vals[0]), "[LOCK ]");
     else snprintf(vals[0], sizeof(vals[0]), "%s", og_on ? "[ ON  ]" : "[ OFF ]");
     snprintf(vals[1], sizeof(vals[1]), "%s", og57_on ? "[ ON  ]" : "[0NVR ]");
@@ -1026,26 +1088,28 @@ static void render_suite_menu(uint16_t *dst, const uint16_t *bg, int sel, int la
     else snprintf(vals[2], sizeof(vals[2]), "%s", ssd_armed ? "[ ON  ]" : "[ OFF ]");
     snprintf(vals[3], sizeof(vals[3]), "%s", pb_on ? "[ ON  ]" : "[ OFF ]");
     snprintf(vals[4], sizeof(vals[4]), "[ OK  ]");
-    snprintf(vals[5], sizeof(vals[5]), "%s", lang_en ? "[ EN  ]" : "[PT-BR]");
-    snprintf(vals[6], sizeof(vals[6]), "%s", lang_en ? "[EXIT ]" : "[SAIR ]");
+    snprintf(vals[5], sizeof(vals[5]), "[RESET]");
+    snprintf(vals[6], sizeof(vals[6]), "%s", lang_en ? "[ EN  ]" : "[PT-BR]");
+    snprintf(vals[7], sizeof(vals[7]), "%s", lang_en ? "[EXIT ]" : "[SAIR ]");
 
-    for (int i = 0; i < 7; i++) {
-        uint32_t ry = cy + 46u + (uint32_t)i * 38u;
+    for (int i = 0; i < 8; i++) {
+        uint32_t ry = cy + 44u + (uint32_t)i * 34u;
         int s = (i == sel);
-        m_rect(dst, cx + 10u, ry, cw - 20u, 32u, s ? c_sel : c_row);
+        m_rect(dst, cx + 10u, ry, cw - 20u, 29u, s ? c_sel : c_row);
         if (s) {
-            m_rect(dst, cx + 10u, ry, 5u, 32u, c_amb);
-            m_text(dst, cx + 20u, ry + 9u, 2u, c_amb, ">");
+            m_rect(dst, cx + 10u, ry, 5u, 29u, c_amb);
+            m_text(dst, cx + 20u, ry + 7u, 2u, c_amb, ">");
         }
-        m_text(dst, cx + 36u, ry + 9u, 2u, s ? c_wht : c_gry, labels[i]);
+        m_text(dst, cx + 36u, ry + 7u, 2u, s ? c_wht : c_gry, labels[i]);
         uint16_t vc = c_gry;
         if (i == 0) vc = og_on ? c_grn : c_dim;
         else if (i == 1) vc = og57_on ? c_grn : c_cyn;
         else if (i == 2) vc = (ssd_gb > 0 || ssd_armed) ? c_grn : c_dim;
         else if (i == 3) vc = pb_on ? c_grn : c_dim;
-        else if (i == 5) vc = c_cyn;
+        else if (i == 5) vc = c_amb;
+        else if (i == 6) vc = c_cyn;
         else if (s) vc = c_amb;
-        m_text(dst, cx + 356u, ry + 9u, 2u, vc, vals[i]);
+        m_text(dst, cx + 356u, ry + 7u, 2u, vc, vals[i]);
     }
 
     m_rect(dst, cx + 10u, cy + ch - 54u, cw - 20u, 26u, c_hdr);
@@ -1126,8 +1190,8 @@ static void run_on_camera_menu(struct uipc_t *u, struct im_t *im, int fd_dmm,
         if (now - last_poll >= 35000ULL) {
             last_poll = now;
             if (now - last_act >= 45000000ULL) { open_flag = 0; break; }
-            if (m_kedge(im, im->up_va, &p_up)) { sel = (sel + 6) % 7; last_act = now; dirty = 1; }
-            if (m_kedge(im, im->dn_va, &p_dn)) { sel = (sel + 1) % 7; last_act = now; dirty = 1; }
+            if (m_kedge(im, im->up_va, &p_up)) { sel = (sel + 7) % 8; last_act = now; dirty = 1; }
+            if (m_kedge(im, im->dn_va, &p_dn)) { sel = (sel + 1) % 8; last_act = now; dirty = 1; }
             if (m_kedge(im, im->mn_va, &p_mn) || m_kedge(im, im->dl_va, &p_dl)) { open_flag = 0; break; }
             int act = m_kedge(im, im->ok_va, &p_ok) || m_kedge(im, im->rt_va, &p_rt) || m_kedge(im, im->lt_va, &p_lt);
             if (act) {
@@ -1219,11 +1283,27 @@ static void run_on_camera_menu(struct uipc_t *u, struct im_t *im, int fd_dmm,
                     open_flag = 0;
                     break;
                 } else if (sel == 5) {
+                    char dn[64] = "";
+                    (void)clear_nvram_and_57k(u, im, fd_dmm, lang_en, dn, sizeof(dn));
+                    *og57_active = 0;
+                    *og_active = 0;
+                    snprintf(status, sizeof(status), "%s", dn);
+                    log_msg(dn);
+                    render_suite_menu(canvas, sv0, sel, lang_en, *og_active, *og57_active, *pb_ok, *ssd_active, ssd_gb, status);
+                    for (int f = 0; f < 160 && !g_quit; f++) {
+                        blit_menu_card(fb0, canvas);
+                        blit_menu_card(fb1, canvas);
+                        usleep(8000u);
+                    }
+                    need_refresh = 1;
+                    open_flag = 0;
+                    break;
+                } else if (sel == 6) {
                     lang_en = !lang_en;
                     lang_save(lang_en);
                     snprintf(status, sizeof(status), lang_en ? "LANGUAGE: ENGLISH" : "IDIOMA: PORTUGUES");
                     dirty = 1;
-                } else if (sel == 6) {
+                } else if (sel == 7) {
                     open_flag = 0;
                     break;
                 }
@@ -1434,6 +1514,10 @@ int main(int argc, char **argv) {
         usleep(80000u);
     }
 
+    if (og57_active) {
+        char d57[64] = "";
+        (void)apply_og57_ram(&u, &im, fd_dmm, 0, d57, sizeof(d57));
+    }
     if (ssd_active) {
         (void)og_usb_ssd_disarm(im.pid, NULL, 0);
     }

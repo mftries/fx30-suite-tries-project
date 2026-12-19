@@ -10,19 +10,20 @@
 
 ---
 
-## ✨ Features / Recursos (`v1.3.3`)
+## ✨ Features / Recursos (`v1.3.4`)
 
 ### 1. On-Camera TRIES PROJECT RAM Menu (`EN` / `PT-BR`)
 Open directly on the FX30 LCD — **no PC or USB cable needed** after installing the Permanent Suite!
 - **Hold Center Button (`OK`, between Peaking & Zebra) ≥ 1.0 s** to open the compact anti-flicker overlay menu (`100% read-only` on `im.elf`, zero Power-switch freeze).
-- **7 items inside the menu:**
+- **8 items inside the menu:**
   1. **`1. OPEN GATE 3.8K`** (`ON / OFF` · locked as `[LOCK]` while 5.7K is active)
-  2. **`2. 5.7K (XAVC S 4K)`** (`ON / 0NVR` · 100% RAM-Only, Zero NVRAM, auto-disables 3.8K first, auto-refreshes live view!)
+  2. **`2. 5.7K (XAVC S 4K)`** (`ON / 0NVR` · 100% RAM-Only, Zero NVRAM, auto-disables 3.8K first, auto-refreshes live view, auto-cleans on Power-off!)
   3. **`3. USB-C SSD 10G`** (`ON / OFF` · live `GB` + `10G`/`5G` link speed detection)
   4. **`4. PLAYBACK 3:2`** (`P29` · in-camera playback of 3:2 Open Gate clips)
   5. **`5. REFRESH VIEW / ATUALIZAR TELA`** (manual live-view reload — Refresh only runs when triggered inside the menu!)
-  6. **`6. LANGUAGE / IDIOMA`** (`PT-BR ↔ EN`, persisted in `/setting/fx30_lang.dat`)
-  7. **`7. CLOSE MENU / FECHAR MENU`**
+  6. **`6. CLEAR NVRAM/5.7K / LIMPAR NVRAM/5.7K`** (`[RESET]` · cleans any 5.7K RAM residue + checks/resets NVRAM `0x0155d630 -> 0` K17 recovery so Open Gate 3.8K always re-enables cleanly!)
+  7. **`7. LANGUAGE / IDIOMA`** (`PT-BR ↔ EN`, persisted in `/setting/fx30_lang.dat`)
+  8. **`8. CLOSE MENU / FECHAR MENU`**
 
 ### 2. Open Gate 3:2 — 3.8K (`3840×2560`) + `XAVC S-I 4K` + `XML 3:2`
 - **Automatic on boot** (100% RAM patches: `L5 + L16 + L19 + S16`), toggleable anytime ON ↔ OFF (`16:9` stock).
@@ -49,8 +50,8 @@ Open directly on the FX30 LCD — **no PC or USB cable needed** after installing
 - Always active on boot in RAM — plays back `3840×2560` Open Gate clips directly on the FX30 LCD without `"Cannot display"` errors.
 
 ### 6. Desktop App (`Permanent Suite` + `RAM-Only` Tabs)
-- **Windows (`FX30_Suite_v1.3.3.exe`):** single portable native Win32 `.exe` (PT/EN UI, embedded Zadig USB driver helper, `Restore USB (SD)` 1-click revert to `USBSTOR`, `Make BMP` tool, 7-module CT6 15/15 verification).
-- **macOS (`FX30_Suite_macOS_v1.3.3.dmg`):** self-contained Universal (`arm64` Apple Silicon + `x86_64` Intel) `.app` with native `/usr/bin/sudo -A` (works with **SIP ON**!).
+- **Windows (`FX30_Suite_v1.3.4.exe`):** single portable native Win32 `.exe` (PT/EN UI, embedded Zadig USB driver helper, `Restore USB (SD)` 1-click revert to `USBSTOR`, `Make BMP` tool, 7-module CT6 15/15 verification).
+- **macOS (`FX30_Suite_macOS_v1.3.4.dmg`):** self-contained Universal (`arm64` Apple Silicon + `x86_64` Intel) `.app` with native `/usr/bin/sudo -A` (works with **SIP ON**!).
 - **RAM-Only Tab (Zero Flash Writes):** test `Open Gate 3.8K`, `Playback 3:2`, `USB-C SSD`, or `Boot Splash` *(⚠️ marked **Experimental / Not Recommended**)* purely in RAM without installing anything.
 
 ---
@@ -71,16 +72,16 @@ Open directly on the FX30 LCD — **no PC or USB cable needed** after installing
 ### A. Installation / Instalação
 
 #### Windows
-1. Download **`FX30_Suite_v1.3.3.exe`** from **[Releases](https://github.com/mftries/fx30-suite-tries-project/releases/latest)**.
+1. Download **`FX30_Suite_v1.3.4.exe`** from **[Releases](https://github.com/mftries/fx30-suite-tries-project/releases/latest)**.
 2. On your **FX30 (Firmware 6.01)**: set **`MENU → Setup → USB → USB Connection Mode → Mass Storage (MSC)`**, ensure **Bluetooth = On**, and battery > 50%.
-3. Connect the FX30 via USB-C and run **`FX30_Suite_v1.3.3.exe`**.
+3. Connect the FX30 via USB-C and run **`FX30_Suite_v1.3.4.exe`**.
 4. **First time on Windows:** click **`Install USB Driver (Zadig)`** and install `libusb-win32` for `ILME-FX30` (`054C:0E0E`), and then for `Sony USB Device` (`054C:0336`) when it enters Service Mode.
    - *Tip:* Whenever you want to read your SD card via USB in Windows Explorer again, click **`Restore USB (SD)`** inside the app to revert to stock `USBSTOR`.
 5. Click **`1. Pre-flight / Update Suite`** (verifies 6/6 subsystems & 15/15 CT6 checks) → **`2. Install Permanent Suite`**.
 6. Unplug USB and reboot the camera *(if running a second USB session back-to-back, pull the battery for ~5 s for a clean cold boot)*.
 
 #### macOS (Apple Silicon & Intel — SIP ON)
-1. Download **`FX30_Suite_macOS_v1.3.3.dmg`** from **[Releases](https://github.com/mftries/fx30-suite-tries-project/releases/latest)**.
+1. Download **`FX30_Suite_macOS_v1.3.4.dmg`** from **[Releases](https://github.com/mftries/fx30-suite-tries-project/releases/latest)**.
 2. Drag **`FX30 Suite.app`** into **Applications**.
 3. First launch: right-click → **Open** (or run `xattr -cr "/Applications/FX30 Suite.app"` in Terminal).
 4. Connect the FX30 in **USB Mass Storage (MSC)** mode, run **`Pre-flight`** → **`Install Permanent Suite`**, and enter your macOS password when prompted.
