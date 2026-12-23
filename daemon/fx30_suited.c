@@ -25,11 +25,13 @@
 #include <dlfcn.h>
 #include <sys/mman.h>
 #include <sys/ioctl.h>
+#include <sys/resource.h>
 
 #include "og_usb_ssd.h"
 #include "fx30_og38_tables.h"
 #include "fx30_og57_tables.h"
 #include "fx30_pb32_p29.h"
+#include "fx30_raw_mod.h"
 
 /* Verified FX30 6.01 addresses */
 #define FX30_LIBOBJ_INFRA_PTR_OFF  0x002cde48ULL
@@ -1039,133 +1041,246 @@ static int m_kedge(struct im_t *im, uint64_t va, int *prev) {
     return trig;
 }
 
-#define MENU_CX 88u
-#define MENU_CY 48u
-#define MENU_CW 464u
-#define MENU_CH 384u
+#define MENU_CX 60u
+#define MENU_CY 84u
+#define MENU_CW 520u
+#define MENU_CH 298u
+
+struct raw_bridge {
+    struct uipc_t *u;
+    struct im_t   *im;
+};
+static int raw_cb_cp_read(void *ctx, int fd_dma, uint64_t dp, uint8_t *dva, uint32_t addr, void *out, uint32_t len) {
+    struct raw_bridge *b = (struct raw_bridge *)ctx;
+    return cp_read(b->u, fd_dma, dp, dva, addr, out, len);
+}
+static int raw_cb_cp_write(void *ctx, int fd_dma, uint64_t dp, uint8_t *dva, uint32_t addr, const void *in, uint32_t len) {
+    struct raw_bridge *b = (struct raw_bridge *)ctx;
+    return cp_write(b->u, fd_dma, dp, dva, addr, in, len);
+}
+static uint64_t raw_cb_dmm_alloc(void *ctx, uint32_t size, uint32_t *out_id) {
+    struct raw_bridge *b = (struct raw_bridge *)ctx;
+    return uipc_dmm_alloc(b->u, size, out_id);
+}
+static void raw_cb_dmm_free(void *ctx, uint32_t id) {
+    struct raw_bridge *b = (struct raw_bridge *)ctx;
+    uipc_dmm_free(b->u, id);
+}
+static int raw_cb_del_pressed(void *ctx) {
+    struct raw_bridge *b = (struct raw_bridge *)ctx;
+    return im_key_pressed(b->im, b->im->del_addrs, b->im->del_cnt);
+}
+static void raw_cb_osd_bar(void *ctx, uint16_t rgba4444) {
+    struct raw_bridge *b = (struct raw_bridge *)ctx;
+    uint64_t p0 = 0, p1 = 0;
+    if (im_read_grm(b->im, &p0, &p1) != 0) return;
+    int mfd = open("/dev/mem", O_RDWR);
+    if (mfd < 0) return;
+    uint64_t ps[2] = { p0, (p1 != p0) ? p1 : 0 };
+    for (int k = 0; k < 2; k++) {
+        if (ps[k] < 0x400000000ULL || ps[k] >= 0x500000000ULL) continue;
+        uint64_t pb = ps[k] & ~0xFFFULL, po = ps[k] - pb;
+        size_t ml = (size_t)((po + OSD_BYTES + 0xFFFULL) & ~0xFFFULL);
+        void *m = mmap(NULL, ml, PROT_READ | PROT_WRITE, MAP_SHARED, mfd, (off_t)pb);
+        if (m == MAP_FAILED) continue;
+        uint16_t *fb = (uint16_t *)((uintptr_t)m + (uintptr_t)po);
+        for (uint32_t y = 14u; y < 30u; y++) {
+            uint16_t *row = fb + y * OSD_W + 14u;
+            for (uint32_t x = 0; x < 32u; x++) row[x] = rgba4444;
+            dcache_clean_range(row, 64u);
+        }
+        munmap(m, ml);
+    }
+    close(mfd);
+}
 
 static void render_suite_menu(uint16_t *dst, const uint16_t *bg, int sel, int lang_en,
-                              int og_on, int og57_on, int pb_on, int ssd_armed, uint32_t ssd_gb, const char *status) {
+                              int og_on, int og57_on, int pb_on, int ssd_armed, uint32_t ssd_gb,
+                              int raw_armed, const char *status) {
     (void)bg;
     const uint32_t cx = MENU_CX, cy = MENU_CY, cw = MENU_CW, ch = MENU_CH;
     const uint16_t c_bg = 0x112fu, c_hdr = 0x001fu, c_sel = 0x234fu, c_row = 0x122fu;
-    const uint16_t c_amb = 0xf92fu, c_grn = 0x3e7fu, c_cyn = 0x3cffu, c_wht = 0xffffu, c_gry = 0x9abfu, c_dim = 0x567fu;
+    const uint16_t c_amb = 0xf92fu, c_grn = 0x3e7fu, c_cyn = 0x3cffu, c_wht = 0xffffu, c_gry = 0x9abfu, c_dim = 0x567fu, c_red = 0xf33fu;
 
     m_rect(dst, cx - 2u, cy - 2u, cw + 4u, ch + 4u, c_amb);
     m_rect(dst, cx, cy, cw, ch, c_bg);
-    m_rect(dst, cx, cy, cw, 38u, c_hdr);
-    m_rect(dst, cx, cy + 38u, cw, 2u, c_amb);
-    m_text(dst, cx + 14u, cy + 11u, 2u, c_amb, "TRIES PROJECT");
-    m_text(dst, cx + 216u, cy + 11u, 2u, c_wht, "FX30 RAM MENU");
+    m_rect(dst, cx, cy, cw, 26u, c_hdr);
+    m_rect(dst, cx, cy + 26u, cw, 2u, c_amb);
+    m_text(dst, cx + 14u, cy + 6u, 2u, c_amb, "TRIES PROJECT");
+    m_text(dst, cx + 250u, cy + 6u, 2u, c_wht, "FX30 RAM MENU");
 
-    const char *labels_pt[8] = {
+    const char *labels_pt[9] = {
         "1. OPEN GATE 3.8K",
         "2. 5.7K (XAVC S 4K)",
         "3. USB-C SSD 10G",
-        "4. PLAYBACK 3:2",
-        "5. ATUALIZAR TELA",
-        "6. LIMPAR NVRAM/5.7K",
-        "7. IDIOMA / LANG",
-        "8. FECHAR MENU"
+        "4. RAW 4.7K (RAM)",
+        "5. PLAYBACK 3:2",
+        "6. ATUALIZAR TELA",
+        "7. LIMPAR NVRAM/5.7K",
+        "8. IDIOMA / LANG",
+        "9. FECHAR MENU"
     };
-    const char *labels_en[8] = {
+    const char *labels_en[9] = {
         "1. OPEN GATE 3.8K",
         "2. 5.7K (XAVC S 4K)",
         "3. USB-C SSD 10G",
-        "4. PLAYBACK 3:2",
-        "5. REFRESH VIEW",
-        "6. CLEAR NVRAM/5.7K",
-        "7. LANGUAGE",
-        "8. CLOSE MENU"
+        "4. RAW 4.7K (RAM)",
+        "5. PLAYBACK 3:2",
+        "6. REFRESH VIEW",
+        "7. CLEAR NVRAM/5.7K",
+        "8. LANGUAGE",
+        "9. CLOSE MENU"
     };
     const char *const *labels = lang_en ? labels_en : labels_pt;
 
-    char vals[8][20];
+    char vals[9][20];
     if (og57_on) snprintf(vals[0], sizeof(vals[0]), "[LOCK ]");
     else snprintf(vals[0], sizeof(vals[0]), "%s", og_on ? "[ ON  ]" : "[ OFF ]");
     snprintf(vals[1], sizeof(vals[1]), "%s", og57_on ? "[ ON  ]" : "[0NVR ]");
     if (ssd_gb > 0) snprintf(vals[2], sizeof(vals[2]), "[%u GB]", ssd_gb);
     else snprintf(vals[2], sizeof(vals[2]), "%s", ssd_armed ? "[ ON  ]" : "[ OFF ]");
-    snprintf(vals[3], sizeof(vals[3]), "%s", pb_on ? "[ ON  ]" : "[ OFF ]");
-    snprintf(vals[4], sizeof(vals[4]), "[ OK  ]");
-    snprintf(vals[5], sizeof(vals[5]), "[RESET]");
-    snprintf(vals[6], sizeof(vals[6]), "%s", lang_en ? "[ EN  ]" : "[PT-BR]");
-    snprintf(vals[7], sizeof(vals[7]), "%s", lang_en ? "[EXIT ]" : "[SAIR ]");
+    if (og57_on) snprintf(vals[3], sizeof(vals[3]), "[LOCK ]");
+    else snprintf(vals[3], sizeof(vals[3]), "%s", raw_armed ? "[ARMED]" : "[ OFF ]");
+    snprintf(vals[4], sizeof(vals[4]), "%s", pb_on ? "[ ON  ]" : "[ OFF ]");
+    snprintf(vals[5], sizeof(vals[5]), "[ OK  ]");
+    snprintf(vals[6], sizeof(vals[6]), "[RESET]");
+    snprintf(vals[7], sizeof(vals[7]), "%s", lang_en ? "[ EN  ]" : "[PT-BR]");
+    snprintf(vals[8], sizeof(vals[8]), "%s", lang_en ? "[EXIT ]" : "[SAIR ]");
 
-    for (int i = 0; i < 8; i++) {
-        uint32_t ry = cy + 44u + (uint32_t)i * 34u;
+    for (int i = 0; i < 9; i++) {
+        uint32_t ry = cy + 31u + (uint32_t)i * 24u;
         int s = (i == sel);
-        m_rect(dst, cx + 10u, ry, cw - 20u, 29u, s ? c_sel : c_row);
+        m_rect(dst, cx + 10u, ry, cw - 20u, 21u, s ? c_sel : c_row);
         if (s) {
-            m_rect(dst, cx + 10u, ry, 5u, 29u, c_amb);
-            m_text(dst, cx + 20u, ry + 7u, 2u, c_amb, ">");
+            m_rect(dst, cx + 10u, ry, 5u, 21u, c_amb);
+            m_text(dst, cx + 20u, ry + 4u, 2u, c_amb, ">");
         }
-        m_text(dst, cx + 36u, ry + 7u, 2u, s ? c_wht : c_gry, labels[i]);
+        m_text(dst, cx + 36u, ry + 4u, 2u, s ? c_wht : c_gry, labels[i]);
         uint16_t vc = c_gry;
         if (i == 0) vc = og_on ? c_grn : c_dim;
         else if (i == 1) vc = og57_on ? c_grn : c_cyn;
         else if (i == 2) vc = (ssd_gb > 0 || ssd_armed) ? c_grn : c_dim;
-        else if (i == 3) vc = pb_on ? c_grn : c_dim;
-        else if (i == 5) vc = c_amb;
-        else if (i == 6) vc = c_cyn;
+        else if (i == 3) vc = raw_armed ? c_red : c_dim;
+        else if (i == 4) vc = pb_on ? c_grn : c_dim;
+        else if (i == 6) vc = c_amb;
+        else if (i == 7) vc = c_cyn;
         else if (s) vc = c_amb;
-        m_text(dst, cx + 356u, ry + 7u, 2u, vc, vals[i]);
+        m_text(dst, cx + 412u, ry + 4u, 2u, vc, vals[i]);
     }
 
-    m_rect(dst, cx + 10u, cy + ch - 54u, cw - 20u, 26u, c_hdr);
-    m_text(dst, cx + 18u, cy + ch - 47u, 2u, c_cyn, status);
-    m_text(dst, cx + 14u, cy + ch - 20u, 1u, c_gry,
+    m_rect(dst, cx + 10u, cy + ch - 46u, cw - 20u, 22u, c_hdr);
+    m_text(dst, cx + 18u, cy + ch - 42u, 2u, c_cyn, status);
+    m_text(dst, cx + 14u, cy + ch - 17u, 1u, c_gry,
            lang_en ? "UP/DOWN: MOVE   OK: SELECT   MENU/TRASH: CLOSE"
                    : "CIMA/BAIXO: MOVER   OK: ATIVAR   MENU/LIXEIRA: SAIR");
 }
 
-static void blit_menu_card(uint16_t *fb, const uint16_t *canvas) {
+#define MENU_MAX_FB 4
+#define MENU_BANDS  8u
+
+static void blit_menu_band(uint16_t *fb, const uint16_t *canvas, uint32_t y_start, uint32_t y_end) {
     if (!fb) return;
-    const uint32_t x0 = MENU_CX - 2u, y0 = MENU_CY - 2u;
-    const uint32_t w  = MENU_CW + 4u, h  = MENU_CH + 4u;
+    const uint32_t x0 = MENU_CX - 2u;
+    const uint32_t w  = MENU_CW + 4u;
     const size_t row_bytes = (size_t)w * 2u;
-    for (uint32_t r = 0; r < h; r++) {
-        uint16_t *dst = fb + (size_t)(y0 + r) * OSD_W + x0;
-        const uint16_t *src = canvas + (size_t)(y0 + r) * OSD_W + x0;
+    for (uint32_t y = y_start; y < y_end; y++) {
+        uint16_t *dst = fb + (size_t)y * OSD_W + x0;
+        const uint16_t *src = canvas + (size_t)y * OSD_W + x0;
         memcpy(dst, src, row_bytes);
         dcache_clean_range(dst, row_bytes);
     }
 }
 
+static void blit_menu_card(uint16_t *fb, const uint16_t *canvas) {
+    blit_menu_band(fb, canvas, MENU_CY - 2u, MENU_CY - 2u + MENU_CH + 4u);
+}
+
+/* Discover s0 (scr+0x60), s1 (scr+0x68), plus any sibling OSD buffers in scr+0x50..0x98
+ * sharing the exact same vtable and physical stride (proven v8 rule from fx30_scopes). */
+static int im_read_grm_all(struct im_t *im, uint64_t out_phys[MENU_MAX_FB]) {
+    uint64_t grm = 0, scr = 0;
+    if (im_r64(im, im->libobj_base + FX30_LIBOBJ_GRM_PTR_OFF, &grm) != 0 || grm < 0x10000ULL) return 0;
+    if (im_r64(im, grm + 0x08ULL, &scr) != 0 || scr < 0x10000ULL) return 0;
+
+    uint64_t s0 = 0, s1 = 0, vt0 = 0, p0 = 0, p1 = 0;
+    if (im_r64(im, scr + 0x60ULL, &s0) == 0 && s0 >= 0x10000ULL) {
+        (void)im_r64(im, s0, &vt0);
+        (void)im_r64(im, s0 + 0x18ULL, &p0);
+    }
+    if (im_r64(im, scr + 0x68ULL, &s1) == 0 && s1 >= 0x10000ULL) {
+        (void)im_r64(im, s1 + 0x18ULL, &p1);
+    }
+    int n = 0;
+    if (p0 >= 0x400000000ULL && p0 < 0x500000000ULL) out_phys[n++] = p0;
+    if (p1 >= 0x400000000ULL && p1 < 0x500000000ULL && p1 != p0) out_phys[n++] = p1;
+
+    uint64_t stride = (n == 2) ? ((p1 > p0) ? (p1 - p0) : (p0 - p1)) : 0ULL;
+    if (vt0 >= 0x10000ULL && stride >= OSD_BYTES && stride <= 0x400000ULL) {
+        for (uint32_t off = 0x50u; off <= 0x98u && n < MENU_MAX_FB; off += 8u) {
+            uint64_t s = 0, vt = 0, p = 0;
+            if (im_r64(im, scr + (uint64_t)off, &s) != 0 || s < 0x10000ULL) continue;
+            if (im_r64(im, s, &vt) != 0 || vt != vt0) continue;
+            if (im_r64(im, s + 0x18ULL, &p) != 0 || p < 0x400000000ULL || p >= 0x500000000ULL) continue;
+            uint64_t diff = (p > p0) ? (p - p0) : (p0 - p);
+            if (diff == 0ULL || (diff % stride) != 0ULL) continue;
+            int dup = 0;
+            for (int j = 0; j < n; j++) if (out_phys[j] == p) dup = 1;
+            if (!dup) out_phys[n++] = p;
+        }
+    }
+    return n;
+}
+
 static void run_on_camera_menu(struct uipc_t *u, struct im_t *im, int fd_dmm,
+                               const struct fx30_raw_ops *raw_ops,
                                int *og_active, int *og57_active, int *pb_ok,
-                               int *ssd_active, int *ssd_watch) {
-    uint64_t p0 = 0, p1 = 0;
-    if (im_read_grm(im, &p0, &p1) != 0) return;
+                               int *ssd_active, int *ssd_watch, int *raw_armed) {
+    uint64_t phys[MENU_MAX_FB] = {0};
+    int nfb = im_read_grm_all(im, phys);
+    if (nfb <= 0) return;
+
     int mfd = open("/dev/mem", O_RDWR);
     if (mfd < 0) return;
 
-    uint64_t pb0 = p0 & ~0xFFFULL, po0 = p0 - pb0;
-    size_t l0 = (size_t)((po0 + OSD_BYTES + 0xFFFULL) & ~0xFFFULL);
-    void *m0 = mmap(NULL, l0, PROT_READ | PROT_WRITE, MAP_SHARED, mfd, (off_t)pb0);
-    uint16_t *fb0 = (m0 != MAP_FAILED) ? (uint16_t *)((uintptr_t)m0 + (uintptr_t)po0) : NULL;
+    void *mc[MENU_MAX_FB], *mnc[MENU_MAX_FB];
+    size_t ml[MENU_MAX_FB];
+    uint16_t *fbc[MENU_MAX_FB], *fbnc[MENU_MAX_FB], *sv[MENU_MAX_FB];
+    for (int k = 0; k < MENU_MAX_FB; k++) {
+        mc[k] = MAP_FAILED; mnc[k] = MAP_FAILED; ml[k] = 0;
+        fbc[k] = NULL; fbnc[k] = NULL; sv[k] = NULL;
+    }
 
-    void *m1 = MAP_FAILED; size_t l1 = 0; uint16_t *fb1 = NULL;
-    if (p1 && p1 != p0 && p1 >= 0x400000000ULL && p1 < 0x500000000ULL) {
-        uint64_t pb1 = p1 & ~0xFFFULL, po1 = p1 - pb1;
-        l1 = (size_t)((po1 + OSD_BYTES + 0xFFFULL) & ~0xFFFULL);
-        m1 = mmap(NULL, l1, PROT_READ | PROT_WRITE, MAP_SHARED, mfd, (off_t)pb1);
-        if (m1 != MAP_FAILED) fb1 = (uint16_t *)((uintptr_t)m1 + (uintptr_t)po1);
+    int mapped = 0;
+    for (int k = 0; k < nfb; k++) {
+        uint64_t pb = phys[k] & ~0xFFFULL, po = phys[k] - pb;
+        ml[k] = (size_t)((po + OSD_BYTES + 0xFFFULL) & ~0xFFFULL);
+        mc[k]  = mmap(NULL, ml[k], PROT_READ | PROT_WRITE, MAP_SHARED, mfd, (off_t)pb);
+        mnc[k] = mmap(NULL, ml[k], PROT_READ,              MAP_SHARED, fd_dmm, (off_t)pb);
+        if (mc[k] != MAP_FAILED) {
+            fbc[k] = (uint16_t *)((uintptr_t)mc[k] + (uintptr_t)po);
+            if (mnc[k] != MAP_FAILED) fbnc[k] = (uint16_t *)((uintptr_t)mnc[k] + (uintptr_t)po);
+            sv[k] = (uint16_t *)malloc(OSD_BYTES);
+            if (sv[k]) memcpy(sv[k], fbnc[k] ? fbnc[k] : fbc[k], OSD_BYTES);
+            mapped++;
+        }
     }
 
     uint16_t *canvas = (uint16_t *)malloc(OSD_BYTES);
-    uint16_t *sv0    = (uint16_t *)malloc(OSD_BYTES);
-    uint16_t *sv1    = (uint16_t *)malloc(OSD_BYTES);
-    if (!canvas || !sv0 || !sv1 || (!fb0 && !fb1)) {
-        free(canvas); free(sv0); free(sv1);
-        if (m0 != MAP_FAILED) munmap(m0, l0);
-        if (m1 != MAP_FAILED) munmap(m1, l1);
+    uint16_t *fb0 = fbc[0], *fb1 = (nfb > 1) ? fbc[1] : NULL;
+    uint16_t *sv0 = sv[0];
+    if (!canvas || mapped == 0 || !sv0) {
+        free(canvas);
+        for (int k = 0; k < nfb; k++) {
+            free(sv[k]);
+            if (mc[k] != MAP_FAILED) munmap(mc[k], ml[k]);
+            if (mnc[k] != MAP_FAILED) munmap(mnc[k], ml[k]);
+        }
         close(mfd);
         return;
     }
 
-    if (fb0) memcpy(sv0, fb0, OSD_BYTES);
-    if (fb1) memcpy(sv1, fb1, OSD_BYTES);
+    /* Boost CPU priority while menu is open so band repaints beat Sony's 60 Hz VSYNC */
+    (void)setpriority(PRIO_PROCESS, 0, -15);
 
     /* Wait until user releases Center (ENTER) so holding OK doesn't immediately activate item 1 */
     uint64_t rel_t0 = mono_us();
@@ -1190,8 +1305,8 @@ static void run_on_camera_menu(struct uipc_t *u, struct im_t *im, int fd_dmm,
         if (now - last_poll >= 35000ULL) {
             last_poll = now;
             if (now - last_act >= 45000000ULL) { open_flag = 0; break; }
-            if (m_kedge(im, im->up_va, &p_up)) { sel = (sel + 7) % 8; last_act = now; dirty = 1; }
-            if (m_kedge(im, im->dn_va, &p_dn)) { sel = (sel + 1) % 8; last_act = now; dirty = 1; }
+            if (m_kedge(im, im->up_va, &p_up)) { sel = (sel + 8) % 9; last_act = now; dirty = 1; }
+            if (m_kedge(im, im->dn_va, &p_dn)) { sel = (sel + 1) % 9; last_act = now; dirty = 1; }
             if (m_kedge(im, im->mn_va, &p_mn) || m_kedge(im, im->dl_va, &p_dl)) { open_flag = 0; break; }
             int act = m_kedge(im, im->ok_va, &p_ok) || m_kedge(im, im->rt_va, &p_rt) || m_kedge(im, im->lt_va, &p_lt);
             if (act) {
@@ -1241,7 +1356,7 @@ static void run_on_camera_menu(struct uipc_t *u, struct im_t *im, int fd_dmm,
                             }
                             log_msg(status);
                             /* Render status briefly then auto-refresh live view! */
-                            render_suite_menu(canvas, sv0, sel, lang_en, *og_active, *og57_active, *pb_ok, *ssd_active, ssd_gb, status);
+                            render_suite_menu(canvas, sv0, sel, lang_en, *og_active, *og57_active, *pb_ok, *ssd_active, ssd_gb, *raw_armed, status);
                             for (int f = 0; f < 160 && !g_quit; f++) {
                                 blit_menu_card(fb0, canvas);
                                 blit_menu_card(fb1, canvas);
@@ -1270,6 +1385,24 @@ static void run_on_camera_menu(struct uipc_t *u, struct im_t *im, int fd_dmm,
                     }
                     dirty = 1;
                 } else if (sel == 3) {
+                    if (*og57_active) {
+                        snprintf(status, sizeof(status), "%s",
+                                 lang_en ? "TURN OFF 5.7K FIRST!" : "DESLIGUE 5.7K PRIMEIRO!");
+                    } else {
+                        int next_raw = !(*raw_armed);
+                        char dr[48] = "";
+                        if (fx30_raw_set_armed(raw_ops, fd_dmm, next_raw, dr, sizeof(dr)) == 0) {
+                            *raw_armed = next_raw;
+                            snprintf(status, sizeof(status), "%s",
+                                     next_raw ? (lang_en ? "RAW 4.7K ON! TAP TRASH" : "RAW 4.7K ON! TOQUE LIXEIRA")
+                                              : (lang_en ? "RAW 4.7K OFF (RAM)" : "RAW 4.7K OFF (RAM)"));
+                            log_msg(status);
+                        } else {
+                            snprintf(status, sizeof(status), "%s", dr[0] ? dr : "RAW ARM ERR");
+                        }
+                    }
+                    dirty = 1;
+                } else if (sel == 4) {
                     char d_pb[96] = "";
                     if (pb32_p29_check_or_apply(1, d_pb, sizeof(d_pb)) == 0) {
                         *pb_ok = 1;
@@ -1278,18 +1411,18 @@ static void run_on_camera_menu(struct uipc_t *u, struct im_t *im, int fd_dmm,
                         snprintf(status, sizeof(status), "P29 ERR");
                     }
                     dirty = 1;
-                } else if (sel == 4) {
+                } else if (sel == 5) {
                     need_refresh = 1;
                     open_flag = 0;
                     break;
-                } else if (sel == 5) {
+                } else if (sel == 6) {
                     char dn[64] = "";
                     (void)clear_nvram_and_57k(u, im, fd_dmm, lang_en, dn, sizeof(dn));
                     *og57_active = 0;
                     *og_active = 0;
                     snprintf(status, sizeof(status), "%s", dn);
                     log_msg(dn);
-                    render_suite_menu(canvas, sv0, sel, lang_en, *og_active, *og57_active, *pb_ok, *ssd_active, ssd_gb, status);
+                    render_suite_menu(canvas, sv0, sel, lang_en, *og_active, *og57_active, *pb_ok, *ssd_active, ssd_gb, *raw_armed, status);
                     for (int f = 0; f < 160 && !g_quit; f++) {
                         blit_menu_card(fb0, canvas);
                         blit_menu_card(fb1, canvas);
@@ -1298,12 +1431,12 @@ static void run_on_camera_menu(struct uipc_t *u, struct im_t *im, int fd_dmm,
                     need_refresh = 1;
                     open_flag = 0;
                     break;
-                } else if (sel == 6) {
+                } else if (sel == 7) {
                     lang_en = !lang_en;
                     lang_save(lang_en);
                     snprintf(status, sizeof(status), lang_en ? "LANGUAGE: ENGLISH" : "IDIOMA: PORTUGUES");
                     dirty = 1;
-                } else if (sel == 7) {
+                } else if (sel == 8) {
                     open_flag = 0;
                     break;
                 }
@@ -1330,20 +1463,48 @@ static void run_on_camera_menu(struct uipc_t *u, struct im_t *im, int fd_dmm,
             }
         }
         if (dirty) {
-            render_suite_menu(canvas, sv0, sel, lang_en, *og_active, *og57_active, *pb_ok, *ssd_active, ssd_gb, status);
+            render_suite_menu(canvas, sv0, sel, lang_en, *og_active, *og57_active, *pb_ok, *ssd_active, ssd_gb, *raw_armed, status);
+            for (int k = 0; k < nfb; k++) blit_menu_card(fbc[k], canvas);
             dirty = 0;
+        } else {
+            /* 6.6 kHz uncached O_SYNC 8-band dirty probe: repaints ONLY the band Sony's GPERM touched (< 0.25 ms!) */
+            static uint32_t rot_band = 0;
+            const uint32_t cy0 = MENU_CY - 2u, ch0 = MENU_CH + 4u;
+            const uint32_t px0 = MENU_CX + 6u, px1 = MENU_CX + MENU_CW / 2u, px2 = MENU_CX + MENU_CW - 8u;
+            for (int k = 0; k < nfb; k++) {
+                if (!fbc[k]) continue;
+                const volatile uint16_t *probe = fbnc[k];
+                if (!probe) {
+                    uint32_t by0 = cy0 + (rot_band * ch0) / MENU_BANDS;
+                    uint32_t by1 = cy0 + ((rot_band + 1u) * ch0) / MENU_BANDS;
+                    blit_menu_band(fbc[k], canvas, by0, by1);
+                    continue;
+                }
+                for (uint32_t b = 0; b < MENU_BANDS; b++) {
+                    uint32_t by0 = cy0 + (b * ch0) / MENU_BANDS;
+                    uint32_t by1 = cy0 + ((b + 1u) * ch0) / MENU_BANDS;
+                    uint32_t ym  = by0 + (by1 - by0) / 2u;
+                    size_t o0 = (size_t)ym * OSD_W + px0;
+                    size_t o1 = (size_t)ym * OSD_W + px1;
+                    size_t o2 = (size_t)ym * OSD_W + px2;
+                    if (probe[o0] != canvas[o0] || probe[o1] != canvas[o1] || probe[o2] != canvas[o2]) {
+                        blit_menu_band(fbc[k], canvas, by0, by1);
+                    }
+                }
+            }
+            rot_band = (rot_band + 1u) % MENU_BANDS;
         }
-        /* Compact card-only blit (~2.7x faster than full-width) beats Sony's 60 Hz HUD redraw cleanly! */
-        blit_menu_card(fb0, canvas);
-        blit_menu_card(fb1, canvas);
-        usleep(1200u);
+        usleep(150u);
     }
 
-    if (fb0) { memcpy(fb0, sv0, OSD_BYTES); dcache_clean_range(fb0, OSD_BYTES); }
-    if (fb1) { memcpy(fb1, sv1, OSD_BYTES); dcache_clean_range(fb1, OSD_BYTES); }
-    free(canvas); free(sv0); free(sv1);
-    if (m0 != MAP_FAILED) munmap(m0, l0);
-    if (m1 != MAP_FAILED) munmap(m1, l1);
+    (void)setpriority(PRIO_PROCESS, 0, 0);
+    for (int k = 0; k < nfb; k++) {
+        if (fbc[k] && sv[k]) { memcpy(fbc[k], sv[k], OSD_BYTES); dcache_clean_range(fbc[k], OSD_BYTES); }
+        free(sv[k]);
+        if (mc[k] != MAP_FAILED) munmap(mc[k], ml[k]);
+        if (mnc[k] != MAP_FAILED) munmap(mnc[k], ml[k]);
+    }
+    free(canvas);
     close(mfd);
 
     if (need_refresh) {
@@ -1414,7 +1575,11 @@ int main(int argc, char **argv) {
      *   - Focus Mag (button 5 / C5, 0x7049) hold >= 1.2s -> toggle Open Gate 3:2 3.8K ON <-> Stock 16:9 OFF
      *   - Trash (button 4 / C4, 0x1f8) hold >= 1.5s      -> toggle USB-C 10G SSD Slot 2 ON <-> OFF
      */
-    int og57_active = 0;
+    struct raw_bridge rbr = { &u, &im };
+    struct fx30_raw_ops raw_ops = {
+        &rbr, raw_cb_cp_read, raw_cb_cp_write, raw_cb_dmm_alloc, raw_cb_dmm_free, raw_cb_del_pressed, raw_cb_osd_bar
+    };
+    int og57_active = 0, raw_armed = 0;
     int del_prev = 0, del_done = 0, ssd_active = 0, ssd_watch = 0; uint64_t del_down_us = 0, last_drv_us = 0;
     int c5_prev = 0, c5_done = 0; uint64_t c5_down_us = 0;
     int ent_prev = 0, ent_done = 0; uint64_t ent_down_us = 0;
@@ -1427,7 +1592,7 @@ int main(int argc, char **argv) {
         if (ent && !ent_prev) { ent_down_us = now; ent_done = 0; }
         if (ent && !ent_done && (now - ent_down_us) >= 1000000ULL) {
             ent_done = 1;
-            run_on_camera_menu(&u, &im, fd_dmm, &og_active, &og57_active, &pb_ok, &ssd_active, &ssd_watch);
+            run_on_camera_menu(&u, &im, fd_dmm, &raw_ops, &og_active, &og57_active, &pb_ok, &ssd_active, &ssd_watch, &raw_armed);
         }
         ent_prev = ent;
 
@@ -1436,7 +1601,10 @@ int main(int argc, char **argv) {
         if (c5 && !c5_prev) { c5_down_us = now; c5_done = 0; }
         if (c5 && !c5_done && (now - c5_down_us) >= 1200000ULL) {
             c5_done = 1;
-            if (og57_active) {
+            if (raw_armed) {
+        (void)fx30_raw_set_armed(&raw_ops, fd_dmm, 0, NULL, 0);
+    }
+    if (og57_active) {
                 show_osd_toast(&im, lang_load() ? "TURN OFF 5.7K FIRST!" : "DESLIGUE 5.7K PRIMEIRO!", 0xF92Fu, 1400);
             } else {
                 int next_og = !og_active;
@@ -1461,9 +1629,18 @@ int main(int argc, char **argv) {
         }
         c5_prev = c5;
 
-        /* Trash (4 / C4): 1.5s hold toggles USB-C 3.0 SSD Slot 2 ON <-> OFF (SD) */
+        /* Trash (4 / C4):
+         *   - Short tap (20ms..850ms) when RAW 4.7K (RAM) is armed -> record 4.7K CinemaDNG clip!
+         *   - Long hold (>= 1.5s) -> toggle USB-C 10G SSD Slot 2 ON <-> OFF (SD) */
         int del = im_key_pressed(&im, im.del_addrs, im.del_cnt);
         if (del && !del_prev) { del_down_us = now; del_done = 0; }
+        if (!del && del_prev && !del_done && raw_armed &&
+            (now - del_down_us) >= 20000ULL && (now - del_down_us) < 850000ULL) {
+            char rsum[64] = "";
+            int rfr = fx30_raw_record_clip(&raw_ops, fd_dmm, &g_quit, rsum, sizeof(rsum));
+            log_msg(rsum);
+            show_osd_toast(&im, rsum[0] ? rsum : "RAW DONE", rfr > 0 ? 0x0F0Fu : 0xF00Fu, 2600);
+        }
         if (del && !del_done && (now - del_down_us) >= 1500000ULL) {
             del_done = 1;
             char msg[96] = "";
@@ -1514,6 +1691,9 @@ int main(int argc, char **argv) {
         usleep(80000u);
     }
 
+    if (raw_armed) {
+        (void)fx30_raw_set_armed(&raw_ops, fd_dmm, 0, NULL, 0);
+    }
     if (og57_active) {
         char d57[64] = "";
         (void)apply_og57_ram(&u, &im, fd_dmm, 0, d57, sizeof(d57));

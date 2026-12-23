@@ -59,15 +59,17 @@ console.log(`BT_HOOKED 503B sha256=${shaHooked.toString('hex')}`);
 // 2. Build fx30_suited daemon
 const binPath = path.join(DST, 'fx30_suited');
 execFileSync(ZIG, [
-  'cc', '-target', 'aarch64-linux-gnu.2.17', '-std=gnu11', '-Os',
+  'cc', '-target', 'aarch64-linux-gnu.2.17', '-std=gnu11', '-Oz',
   '-ffunction-sections', '-fdata-sections',
+  '-fno-asynchronous-unwind-tables', '-fno-unwind-tables', '-fno-ident',
   '-Wall', '-Wextra',
   '-Wl,-s', '-Wl,--gc-sections', '-Wl,-z,max-page-size=4096',
   '-Wl,--dynamic-linker=/lib/ld-linux-aarch64.so.1',
   `-I${DST}`,
   path.join(DST, 'fx30_suited.c'),
   path.join(DST, 'og_usb_ssd.c'),
-  '-ldl', '-o', binPath,
+  path.join(DST, 'fx30_raw_mod.c'),
+  '-lpthread', '-ldl', '-o', binPath,
 ], { stdio: 'inherit', env: ZIG_ENV });
 
 const rawBuf = fs.readFileSync(binPath);
@@ -110,7 +112,7 @@ fs.writeFileSync(path.join(DST, 'suited_payload.h'),
 function buildSo(srcFile, outName, extraFlags = []) {
   const soPath = path.join(DST, outName);
   execFileSync(ZIG, [
-    'cc', '-target', 'aarch64-linux-gnu.2.17', '-std=gnu11', '-Os',
+    'cc', '-target', 'aarch64-linux-gnu.2.17', '-std=gnu11', '-Oz',
     '-fPIC', '-shared', '-nostdlib', '-ffreestanding',
     '-fno-stack-protector', '-fno-asynchronous-unwind-tables',
     '-Wall', '-Wextra',
