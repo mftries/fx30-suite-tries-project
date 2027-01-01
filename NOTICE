@@ -25,8 +25,9 @@ supported by Arcane Lantern or by any contributor named here.
      doom/                 doomgeneric, https://github.com/ozkl/doomgeneric
                            (c) id Software, Simon Howard and others
      daemon/fx30_doom.c    FX30 port
-   DOOM.BIN is a separate program built from these files. No game data (WAD)
-   is distributed here. DOOM is a trademark of id Software LLC.
+   DOOM.BIN is a separate program built from these files. The release
+   package also carries DOOM1.WAD, the unmodified data file of the DOOM 1.9
+   shareware episode, (c) id Software; it is not covered by the GPL. DOOM is a trademark of id Software LLC.
 
 3. MIT, Copyright (c) 2026 SonyHax (LICENSES/SonyHax-MIT.txt):
    parts of the permanent suite, SSD, RAW and DOOM display code adapted from

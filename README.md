@@ -103,8 +103,8 @@ Cada quadro tem cerca de 24 MB, mais do que o SSD conseguiu receber em tempo rea
 3. No computador, extraia os clipes: `node windows/raw_pool.js extract E:\FX3_RAW\RAW_POOL.FX3 C:\FX30_RAW_DNG`
 
 ### DOOM
-1. Baixe o `FX30_DOOM_v1.3.18.zip` e copie o `DOOM.BIN` para a raiz de um cartão **exFAT** ou do SSD. Cartões de até 32 GB costumam vir em FAT32, que a suíte não lê.
-2. Copie também o `DOOM1.WAD`, da versão shareware 1.9, que não vem no pacote. O SHA-1 dele é `5b2e249b9c5133ec987b3ea77596381dc0d6bc1d`. `DOOM.WAD` e `DOOM2.WAD` do seu próprio jogo também são procurados, mas não foram testados.
+1. Baixe o `FX30_DOOM_v1.3.18.zip` e copie o `DOOM.BIN` e o `DOOM1.WAD` para a raiz de um cartão **exFAT** ou do SSD. Cartões de até 32 GB costumam vir em FAT32, que a suíte não lê.
+2. O `DOOM1.WAD` do pacote é o da versão shareware 1.9, sem alterações. `DOOM.WAD` e `DOOM2.WAD` do seu próprio jogo também são procurados, mas não foram testados.
 3. Abra **SISTEMA → DOOM**.
 
 O `DOOM.BIN` precisa ser da mesma versão da suíte. O jogo não tem som e as partidas salvas somem ao desligar.
@@ -244,8 +244,8 @@ Each frame is about 24 MB, more than the SSD could take in real time in our test
 3. On the computer, extract the clips: `node windows/raw_pool.js extract E:\FX3_RAW\RAW_POOL.FX3 C:\FX30_RAW_DNG`
 
 ### DOOM
-1. Download `FX30_DOOM_v1.3.18.zip` and copy `DOOM.BIN` to the root of an **exFAT** card or the SSD. Cards up to 32 GB are usually FAT32, which the suite cannot read.
-2. Also copy `DOOM1.WAD` from the 1.9 shareware release, which is not included. Its SHA-1 is `5b2e249b9c5133ec987b3ea77596381dc0d6bc1d`. The suite also looks for `DOOM.WAD` and `DOOM2.WAD` from your own copy of the game, but those are untested.
+1. Download `FX30_DOOM_v1.3.18.zip` and copy `DOOM.BIN` and `DOOM1.WAD` to the root of an **exFAT** card or the SSD. Cards up to 32 GB are usually FAT32, which the suite cannot read.
+2. The included `DOOM1.WAD` is the unmodified 1.9 shareware file. The suite also looks for `DOOM.WAD` and `DOOM2.WAD` from your own copy of the game, but those are untested.
 3. Open **SYSTEM → DOOM**.
 
 `DOOM.BIN` must come from the same version as the suite. There is no sound, and saved games are lost at power-off.
