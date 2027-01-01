@@ -1,0 +1,507 @@
+Arcane Lantern Patch Kit
+Copyright (C) 2026 Arcane Lantern
+https://github.com/ArcaneLantern
+
+This program is free software: you can redistribute it and/or modify it
+under the terms of the GNU General Public License, version 3 only
+(SPDX: GPL-3.0-only), as published by the Free Software Foundation, with
+the additional terms below. The full licence text is in LICENSE.
+
+This program is distributed in the hope that it will be useful, but
+WITHOUT ANY WARRANTY; without even the implied warranty of
+MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the GNU General
+Public License for more details.
+
+
+Additional terms (GNU GPL version 3, section 7)
+-----------------------------------------------
+
+These terms apply to all material in this repository that Arcane Lantern
+holds the copyright in, and to every copy, modified version and work based
+on it. They are additional terms permitted by section 7 of the licence.
+
+1. Credit (section 7(b)).
+   Every copy, modified version and work based on this material must keep
+   intact the line "Copyright (C) 2026 Arcane Lantern" together with the
+   link https://github.com/ArcaneLantern, both:
+     a. in the source: in LICENSE and NOTICE, and in the copyright header
+        of each file that carries one; and
+     b. where the program shows Appropriate Legal Notices (in this program:
+        Settings > About), or, for a work without such a screen, in its
+        documentation.
+   A work based on this material that is distributed in any form must also
+   say, in its README or other documentation, that it is based on Arcane
+   Lantern's work, with the link.
+   This applies equally to designs, patch data, catalogue data, file
+   formats, findings and documentation taken from this repository, whether
+   copied, translated into another language, or rewritten.
+
+2. No false origin (section 7(c)).
+   No one may misrepresent the origin of this material. In particular, no
+   one may present this material, or a work based on it, as their own
+   original work, or state or imply that they hold the copyright in the
+   parts that come from Arcane Lantern. A modified version must be marked
+   in reasonable ways as different from the Arcane Lantern original, and
+   must say that it is based on Arcane Lantern's work.
+
+3. Names and marks (section 7(e)).
+   This licence grants no right to use the name "Arcane Lantern", or the
+   Arcane Lantern logo, as a trade name, trademark or service mark, except
+   as needed to give the credit required by term 1 and to describe the
+   origin of the work truthfully.
+
+4. Names in publicity (section 7(d)).
+   No one may use the name "Arcane Lantern", or the name of any author or
+   contributor named in this file, for publicity purposes: to advertise,
+   promote or endorse a work based on this material, or to state or imply
+   that Arcane Lantern or any of them made, approved, endorses or supports
+   it. In particular, a work based on this material may not use "Arcane
+   Lantern" in its product, app, project or repository name. The truthful
+   statement of origin that terms 1 and 2 require (for example "based on
+   Arcane Lantern's work, https://github.com/ArcaneLantern") is not
+   publicity: it is required.
+
+Removing these terms from a copy is not permitted (section 7, fourth
+paragraph): they travel with the material.
+
+
+Third-party software
+--------------------
+
+This repository depends on, and the built program contains, software by
+others under their own licences, all compatible with GPL-3.0-only. Each
+keeps its own copyright and licence. The main ones:
+
+  Tauri and its plugins                   MIT or Apache-2.0
+  React, React DOM                        MIT
+  Radix UI                                MIT
+  Tailwind CSS, tw-animate-css            MIT
+  lucide icons                            ISC
+  cmdk, sonner, zustand                   MIT
+  clsx, tailwind-merge                    MIT
+  class-variance-authority                Apache-2.0
+  Inter, JetBrains Mono (fonts)           SIL Open Font License 1.1
+  sha2 (RustCrypto)                       MIT or Apache-2.0
+  nusb                                    MIT or Apache-2.0
+  libloading                              ISC
+  windows-sys                             MIT or Apache-2.0
+
+The full list, every Rust crate and npm package the built program
+contains with its version, its licence and the licence texts, is
+apps/desktop/src-tauri/THIRD_PARTY_LICENSES.txt. It is generated from
+the lock files (npm run licences in apps/desktop), checked by CI, and
+installed with the program.
+
+The engine in crates/engine speaks the camera's USB service protocol as
+Sony-PMCA-RE (https://github.com/ma1co/Sony-PMCA-RE) does, MIT licence,
+Copyright (c) 2015 ma1co: the packet header, the login and its SHA-1
+variant follow that project. Files that do so say so in their header.
+The release installers also pack two files of that project unchanged,
+fetched at a pinned commit and checked by SHA-256: pmca/usb/constants.py,
+which holds the values the login needs, and its LICENSE.txt
+(apps/desktop/src-tauri/third_party/sony-pmca-re). The repository holds
+neither file.
+
+The start-up loader in loader/ checks Ed25519 signatures with curve
+arithmetic that follows TweetNaCl (D. J. Bernstein, B. van Gastel,
+W. Janssen, T. Lange, P. Schwabe, S. Smetsers; public domain), and its
+bundle tool with the reference arithmetic of RFC 8032. Files that do so
+say so in their header.
+
+The start-up loader is started by one line in the camera's
+/etc/ld.so.preload. That a library named there is loaded when the camera
+starts, that the line survives a battery pull and that the camera still
+starts normally was first shown on a camera, an FX2, by zayday2255
+(2026-11-27), together with the SD card as the loader's on/off switch.
+The loader builds on that research. Its code and its bundle format are
+Arcane Lantern's own.
+
+The ZV-E1's De-Squeeze menu records
+(catalogue/cameras/ZV-E1/2.02/desqueeze-menu.json) come from the design
+dsqmenu_zv_v1 by Maximapple (zve1-open-gate-test, pull request 27), a
+port of Arcane Lantern's A7C II design, with Maximapple's emulation and
+camera results in that file's run records. Maximapple keeps the copyright
+in that port, licensed under GPL-3.0-only as it was contributed.
+
+The FX2's HEVC at 25p records (catalogue/cameras/ILME-FX2/1.01/hevc-25p.json)
+are the places and guards of the FX2 kit's steps rdD and s25D by yanispap
+(fx2-open-gate-test, pull request 19), with yanispap's camera results in
+that file's run record; the A7 IV and A7C II designs of the feature port
+those two places. yanispap keeps the copyright in those steps, licensed
+under GPL-3.0-only as they were contributed.
+
+The A7R V's De-Squeeze menu records
+(catalogue/cameras/ILCE-7RM5/4.00/desqueeze-menu.json) come from the design
+dsqmenu_v7_a7r5_v3 by lynchseattle (a7rv-open-gate-test, pull request 6), a
+port of Arcane Lantern's A7 IV design and A7C II block, with lynchseattle's
+camera result in that file's run records. lynchseattle keeps the copyright
+in that port, licensed under GPL-3.0-only as it was contributed. Maximapple
+proposed that the catalogue hold it (pull request 7).
+
+The De-Squeeze menu's block for the A7CR, the A6700 and the A7S III
+(catalogue/features/desqueeze-menu/src/) is Arcane Lantern's own. Maximapple
+ported the menu to the A7S III and the A6700 first (branch feat/dsqmenu-s3 of
+their copy of a7siii-open-gate-test, commit e8075c5, and feat/dsqmenu-a6700 of
+their copy of a6700-open-gate-test, commit cb565b7). Both were read while this
+one was made, and none of their code is in it; the item, the rows, the request
+for a new layout and, on the A7S III, the menu column and the preview's
+numbers are the ones they had found, checked again in the cameras' files.
+Maximapple keeps the copyright in those ports, licensed under GPL-3.0-only as
+they were contributed.
+
+The Open Gate menu block can keep its getter's answer for a short time
+(catalogue/features/open-gate-menu/src/menu.c, GET_CACHE_MS; first for the
+A6700). The idea is Maximapple's, from their branch feat/ogmenu-cache-get,
+after a tester reported a slow menu on an A6700. The code is Arcane
+Lantern's own.
+
+The catalogue lists every name a firmware's own files give a body
+(firmware.toml `names`; first the FX6's: ILME-FX6, ILME-FX6T, ILME-FX6V).
+alexdknv reported that an FX6 names itself ILME-FX6V (issue 18), and
+Maximapple found the three names in the FX6 update's stored settings. The
+code is Arcane Lantern's own.
+
+The FX6's second Open Gate menu module (ogmenu_fx6_v2) reads Rec Format's
+Frequency word for its condition. alexdknv's two runs on an FX6V showed
+that the first module was left out at every frequency, and Maximapple
+identified the word it tested as the flicker-reduction frequency's and
+named the Frequency word (issue 18). The module and the builder's check
+are Arcane Lantern's own.
+
+The Open Gate menu's state on the FX30 (ogmenu_fx30_v2) carries the FX30
+kit's dead and hot pixel step, ddxbase_fx30_v1 by Maximapple
+(fx30-open-gate-test, pull request 35), from that kit's own tables: its
+routine and its two branches, byte for byte. Maximapple keeps the
+copyright in that step, licensed under GPL-3.0-only as it was contributed.
+The block's code, its write order and its checks are Arcane Lantern's own.
+The A7C II's state (ogmenu_c2_v2) carries the A7C II kit's step the same
+way: ddxbase_a7cii_v1 by Maximapple (a7cii-open-gate-test, pull request
+13), on the same terms.
+
+The Windows driver install in crates/engine/src/usb/winsetup.rs follows
+libwdi by Pete Batard (https://github.com/pbatard/libwdi), LGPL-3.0, the
+library inside Zadig: its catalog attributes and its signing steps. On a
+PC that Zadig set up, the engine uses that PC's own libusb0.dll from
+libusb-win32 (LGPL-3.0); it is not part of this repository.
+
+Some interface components in apps/desktop/src/components/ui follow the
+component patterns of shadcn/ui (https://ui.shadcn.com), MIT licence,
+Copyright (c) 2023 shadcn. Files that do so say so in their header.
+
+Eleven HEVC at 25p camera files (catalogue/cameras/, hevc-25p.json of
+ILCE-1/4.00, ILCE-1M2/4.00, ILCE-6700/2.00, ILCE-7CR/2.01, ILCE-7SM3/5.01,
+ILCE-9M3/4.00, ILME-FX3/7.02, ILME-FX30/6.01, ILME-FX3A/2.02, ZV-E1/2.02 and
+ZV-E10M2/1.02) are Maximapple's own readings of each body's appFw.so (this
+repository, pull request 7), porting the two places yanispap found on the FX2.
+Maximapple keeps the copyright in those ports, licensed under GPL-3.0-only as
+they were contributed. Arcane Lantern shortened the guards of three of them
+(ILCE-7SM3, ILME-FX3, ZV-E10M2). The ILCE-7RM5/4.00 file is lynchseattle's
+design hevc25p_a7r5_v1 (a7rv-open-gate-test, pull request 9), under the same
+terms.
+
+The SD card speed check off feature (catalogue/features/cardspeed-off/ and
+its 15 camera files) is by Maximapple, licensed under GPL-3.0-only as it was
+contributed (this repository, pull request 8). The contribution patched
+appFw.so's inhibit_map and Slot 1/2 GetMovieRecStatus wrappers from
+Maximapple's reading of each firmware's appFw.so. Since recipe version 2 a
+routine takes the check out of the recorder, libmpr.so, instead: the two
+instructions of Arcane Lantern's step cardspeed (fx30-open-gate-test), which
+Maximapple brought to the ZV-E1 and ran there (zve1-open-gate-test, pull
+request 32). The routine, its builder and the emulation
+(catalogue/features/cardspeed-off/src/) are Arcane Lantern's; the places of
+the first form in places.toml are Maximapple's. Maximapple's cardspeed400,
+which recorded on antodellarte's A6700 (a6700-open-gate-test, pull request
+27), changes the same check in another way and is not used here. The feature
+is separate from Erlla/sony-a7m4-custom-firmware
+methods/14-bypass-media-speed-check (GPL-3.0).
+
+The Bright Monitoring with the Focus Magnifier feature
+(catalogue/features/brightmag/ and its 12 camera files) is by Maximapple,
+licensed under GPL-3.0-only as it was contributed (this repository, pull
+request 8; companion kit pull requests: zve1-open-gate-test 52,
+fx3-open-gate-test 33, fx30-open-gate-test 44, a7iv-open-gate-test 28,
+a7siii-open-gate-test 22). Since recipe version 3 it changes two entries of
+the camera's table of rules instead of the setting the contribution changed,
+which the camera reads before a card can change it. That form, the finder and
+the emulation (src/find_rule.py, src/emu_brightmag.py) are Arcane Lantern's.
+
+The third-party battery percentage display feature
+(catalogue/features/third-party-battery-pct/ and its 15 camera files) ports
+the percentage-display mechanism of Erlla/sony-a7m4-custom-firmware
+(https://github.com/Erlla/sony-a7m4-custom-firmware,
+methods/04-third-party-battery, GPL-3.0) across 15 BIONZ XR firmwares by
+Maximapple, licensed under GPL-3.0-only as it was contributed (this
+repository, pull request 8; companion kit pull requests: zve1-open-gate-test
+55, a7iv-open-gate-test 27, a7siii-open-gate-test 23, fx30-open-gate-test 43).
+On the FX3, FX3A and FX30 the number shows on every screen after the work of
+Stormbreaker-248 (https://github.com/Stormbreaker-248/fx3-patch-kit,
+build_battpct_gallery_fx3.py and build_battpct_beside_fx3.py, GPL-3.0; this
+repository, issue 29): that playback and the menus show a plain picture, that
+Sony's battery display can stand in its place, and the look with Sony's small
+battery and the number beside it, which they ran on their FX3. The block that
+does it here (src/battery.c, src/battery_screens.py) was written by Arcane
+Lantern. Caution-popup suppression is left out of this feature.
+
+The NTSC/PAL start message feature (catalogue/features/ntsc-pal-popup-off/ and
+its 15 camera files) is by Maximapple, licensed under GPL-3.0-only as it was
+contributed (this repository, pull request 35): the recipe, the two places in
+rep_boot_controller::init from Maximapple's reading of each firmware's
+appFw.so, and their test. Erlla/sony-a7m4-custom-firmware
+(https://github.com/Erlla/sony-a7m4-custom-firmware,
+methods/13-suppress-ntsc-pal-popup, GPL-3.0) published the same change for the
+A7 IV before it, and Maximapple's idea started from there. The emulator run in
+its src/ folder and its texts are Arcane Lantern's.
+
+The level on the histogram screen
+(catalogue/features/histogram-level-overlay/ and its 12 camera files) is by
+Maximapple, licensed under GPL-3.0-only as it was contributed (branch
+feat/cat-histogram-level-overlay of their copy of this repository, commit
+f415db1): the recipe, the level's two rows from Maximapple's reading of each
+firmware's appFw.so, and their test. The idea is the "Level on Histogram"
+switch of Erlla/sony-a7m4-custom-firmware
+(https://github.com/Erlla/sony-a7m4-custom-firmware,
+methods/20-exposure-waveform-v2, GPL-3.0), ported there from
+Hearts-Ace/sony-a7r5-custom-firmware
+(https://github.com/Hearts-Ace/sony-a7r5-custom-firmware, MIT). No code of
+either is used. The proof of the rows by Sony's own names (views in the
+recipe), the further tests, the emulation (src/emu_level.py) and the texts are
+Arcane Lantern's.
+
+The shutter angle feature (catalogue/features/shutter-angle/ and its eight
+camera files) is Maximapple's shutterangle3 (zve1-open-gate-test, pull request
+39; a7siii-open-gate-test, pull request 24), licensed under GPL-3.0-only as it
+was contributed. It grew out of shutter_angle_zv_202 in OpenGate Studio by
+jeromykovatana (https://github.com/jeromykovatana/opengate-studio, GPL-3.0).
+src/shutter.S is that routine, written out again from the contributed
+builder's bytes, with Arcane Lantern's changes marked in it; src/places.toml
+holds Maximapple's places on the ZV-E1 and the A7S III, but for those named at
+its head. jepidev found on an NTSC ZV-E1 that 180 degrees recorded at 1/40 at
+23.98p. Maximapple's own port to the A6700 (a6700-open-gate-test, pull request
+27, branch feat/cinema-pro-a6700) was compared with the one here; antodellarte
+tried its first form on their A6700 and reported what it did wrong. The
+changes, the other six cameras' places, the builder, the emulation and the
+texts are Arcane Lantern's.
+
+The Open Gate menu (catalogue/features/open-gate-menu/ and its camera files)
+holds steps of the public kits by these contributors. Each keeps the
+copyright in their steps, licensed under GPL-3.0-only as they were
+contributed:
+- Max-Sum: the A7 IV's steps for 29.97p and for 4992 x 3328
+  (a7iv-open-gate-test, pull request 36), and those for Full HD at 100p with
+  the finer sensor read-out and in 4:2:2 10-bit on PAL (pull request 37
+  there); the A7C II's and the FX2's follow them. The limit the sizes and
+  rates keep to, what an A7 IV can write, is Max-Sum's measurement too.
+- mlafx: the A7S III's steps for 29.97p (a7siii-open-gate-test, pull request
+  32); the ZV-E1's, and the A7S III's for 25p, follow them. Maximapple had made
+  the ZV-E1's on their own (branch feat/og-30p-zv of zve1-open-gate-test), with
+  the same encoder bytes, and ff-mish and LK-Filmmaker recorded with those
+  (issue 66 there).
+- lynchseattle: the A7R V's three steps for 59.94p and 50p, og60,
+  ogfile2560_60p and encmem (a7rv-open-gate-test, pull request 10), and the
+  sensor's own window for the whole 3:2 height, vwin (pull request 6 there),
+  here on the A7R V and, made for its places by Arcane Lantern, on the A7CR.
+- resaviewsgit (resaviews on Instagram), who ported open gate to the A6700 and
+  sent it to us as a kit (a6700-open-gate-test): the output and encoder steps of
+  5.7K, the state for 50p, whose encoder rows are here unchanged, and XAVC S-I
+  4K, which antodellarte recorded on their A6700.
+- t2r05: 50p open gate on the FX30 (fx30-open-gate-test, issues 13 and 29, pull
+  request 14): that resaviewsgit's encoder rows for it fit the FX30, and the
+  recordings that show it.
+- gudelgado1, from their own work on the FX30
+  (https://github.com/gudelgado1/fx30-opengate-4k, MIT licence, copyright
+  Gustavo Delgado, and fx30-open-gate-test): the byte that gives a picture two
+  of the sensor's periods, so that 29.97p has the time for its full height;
+  HDMI in the true 3:2 shape (pull request 38 there); Full HD at 60p and 50p
+  from the whole 6K width (issue 33 and pull request 34 there); the encoder
+  rows our FX30 step had left out (pull request 39 there); the encoder's
+  memory order; and the values for XAVC S-I 4K. The steps ogsq880n30, hdmi32,
+  hd1080pos, encmem and ogfilesi2560 of the FX30 follow these facts and were
+  made by Arcane Lantern from the camera's own files; none of their code is
+  here.
+- jeromykovatana: the places of gudelgado1's Full HD change on the A6700
+  (a6700-open-gate-test, pull request 21), and a design of XAVC S-I 4K for the
+  FX30 with the same values (fx30-open-gate-test, pull request 37).
+- Himpq/FireHydrant: Full HD work on the A6700, which gudelgado1 thanks them
+  for in pull request 34 above.
+- idontcare001: which bytes of our FX3 step for XAVC S-I 4K stop an FX30, found
+  one at a time on their camera (fx30-open-gate-test, issue 18).
+- turbojosh22, grlessa, christian-ofigueiredo, irobin-netizen and ae-stardust
+  reported what XAVC HS 4K does on their FX30s (fx30-open-gate-test, issues 1,
+  5, 10, 12 and 49), and turbojosh22 ran gudelgado1's HDMI change for 57
+  minutes.
+- Mininoob: the FX6's memory step dmm7slot, ten words without which open gate
+  does not record there (fx6-open-gate-test, issue 2), here unchanged, and the
+  first clean recordings with it.
+- zayday2255: the FX6's step against its error E95-311 (fx6-open-gate-test, pull
+  request 3). The first of its two words is here unchanged (e95quiet). The step
+  nodist does what the second one does, at other places, and was made by
+  Arcane Lantern.
+- TaoirTTV: the A6700's full 5.7K read-out, og57n32 (a6700-open-gate-test, pull
+  request 8), here unchanged, and the first recordings with the exact 3:2 window
+  there; the ZV-E1's step for 25p on PAL (zve1-open-gate-test, pull request 8),
+  the form of the A7S III's.
+- ProjectFaceroll: the FX3 at 25p on PAL (fx3-open-gate-test, pull requests 1
+  and 3), whose timing the A7S III's step has.
+- yanispap: the two steps that let 5.7K clips play in the camera, play57 and
+  play57end (fx2-open-gate-test, pull request 37), here on the FX2 and ported
+  by Arcane Lantern to the A7 IV, A7C II, FX30, A6700 and ZV-E10 II.
+- Himpq: the cause and the cure of the band, or the purple picture, after going
+  from stills to movie (a6700-open-gate-test, pull request 32): seven words of a
+  second table, the focus rows' controller's. The steps zafrec on all 13 bodies
+  follow them. MattMillerDP (fx3-open-gate-test, issue 9) and aumenfilmco
+  (a7siii-open-gate-test, issue 3) had reported what it looks like.
+- Maximapple: the first focus row and the number of rows in the same table,
+  which every open gate had left at 16:9 (this repository, issue 58). The steps
+  zafrec set them now, on all 13 bodies; they are Arcane Lantern's own, made
+  after that finding. salt-fx30 (issue 58) and christian-ofigueiredo
+  (fx30-open-gate-test, issue 5) had reported what it looks like, and salt-fx30
+  measured it on a camera.
+- Jungly78: XAVC S-I 4K at 4224 x 2816 on the ZV-E1 (zve1-open-gate-test, issue
+  60), found and recorded on their camera, and by i30mb1 on another. The step
+  here is Arcane Lantern's own, made after it.
+- Maximapple and yanispap: the FX2's sensor timing at 29.97p
+  (fx2-open-gate-test, pull request 36), which recorded on yanispap's FX2. The
+  step here, made after the A7 IV's, has the same bytes.
+- Maximapple: the dead and hot pixel step ddxbase and its places on each body
+  (fx30-open-gate-test 35, a7iv-open-gate-test, a7cii-open-gate-test 13,
+  zve1-open-gate-test 49, a7siii-open-gate-test 14, a6700-open-gate-test 26,
+  a7rv-open-gate-test 7, zve10ii-open-gate-test 12; on the FX2 the places are
+  from fx2-open-gate-test 31, and the routine is the A7C II's, adapted by
+  Arcane Lantern; the A7CR's is made from the A7R V's by Arcane Lantern; three
+  words of the FX30's are changed for one more sensor mode). The
+  A7R V, A7CR, A6700 and ZV-E10 II have a second routine with it, ddxcopy
+  (src/hotpixel/): Arcane Lantern's own, written after the one Maximapple made
+  for the FX30's window. Also Maximapple's: the ports of the playback step
+  avdec32 to the ZV-E1 (zve1-open-gate-test 43) and the A7S III
+  (a7siii-open-gate-test 16), and the ZV-E1's steps for XAVC S-I 4K
+  (zve1-open-gate-test 31, extended here to 24p), for the output planes of
+  4224 x 2816, and for about 300 and 200 Mb/s in 4K (zve1-open-gate-test 38,
+  unchanged). danyelurdea777 (zve1-open-gate-test, issue 61) and Titu63
+  (fx3-open-gate-test, issue 30) recorded 4224 x 2816 with the same encoder
+  values on their cameras.
+- jeromykovatana: the FX3's playback step avdec32_fx3_v2 (fx3-open-gate-test,
+  pull request 22), which those two ports follow. Before it, Athiril found the
+  cause of the playback limit for 3:2 clips on the FX3 and Seibeltron made the
+  first step that plays them there (avdec32_fx3_v1, pull request 12).
+- jeromykovatana: found and published first where the camera writes a clip's
+  size and aspect ratio and chooses its codec level (zve1-open-gate-test, pull
+  request 10, for the ZV-E1, A7S III and FX3; fx30-open-gate-test, pull request
+  30), and that Sony's list of aspect ratios has no 3:2. The two contributions
+  below and the clip information (src/clipinfo/) are at these places.
+- lynchseattle: xmlmeta_a7r5_v1 and codeclevel_a7r5_v1 (a7rv-open-gate-test,
+  pull request 9), on which the clip information (src/clipinfo/) builds: the
+  size of XAVC S-I from its own row, a level for HEVC too, and the rule that
+  Sony's own sizes keep their level.
+- Maximapple: xml3x2 (a7iv-open-gate-test 21, a7cii-open-gate-test 24,
+  a7siii-open-gate-test 19, fx2-open-gate-test 31, fx3-open-gate-test 25,
+  zve1-open-gate-test 35, a6700-open-gate-test 27, zve10ii-open-gate-test 12,
+  a7rv-open-gate-test 7), on which it builds too: its place in the set-up of
+  the clip's XML, the size taken from the live parameter row, and an XML
+  without an aspect ratio.
+The one form of the clip information for every size and body, the level copied
+from the stream, the way in through Sony's own calls and the places are Arcane
+Lantern's. lynchseattle, Blue-Signet, Maximapple, garethnunns, giovaaaaar,
+AndrewCis and InhyukChoi03 reported what their cameras wrote, and a question
+by nelgabpr showed which level the larger sizes have.
+jeromykovatana also found the setting the kits' 5.7K step leaves in the camera
+and why it restarts one (fx30-open-gate-test, issue 31), and proposed the
+change of one instruction in its place, which the FX2's state here uses
+(zve10ii-open-gate-test, pull request 15).
+Maximapple also found that the menu item did not follow Sony's rule for XAVC
+S 4K while the camera records (this repository, issue 27).
+The way into open gate on the FX3, FX3A and ZV-E10 II, from Movie through the
+playback screen, follows what people reported from their own cameras:
+ProjectFaceroll (fx3-open-gate-test, pull request 3: steps put in place with the
+camera left in Movie) and Titu63, who went through playback and recorded every
+time, on NTSC and PAL (issue 15 there); SamuelAleks and Titu63 also reported the
+restarts on the way from a still mode (issues 15 and 30 there), and
+Stormbreaker-248 those of the menu item (this repository, issue 22), and later
+the first clips by the new way; ImweBa and
+Sanm7r reported from FX3As, and sizzune from one with ImweBa's own loader
+(https://github.com/ImweBa/fx3a-open-gate, issue 5). VariadAgency ported open
+gate to the ZV-E10 II on their own and showed that one records with it
+(a6700-open-gate-test, issue 13). On the ZV-E10 II (zve10ii-open-gate-test)
+Liancycling (issue 6), giovaaaaar (issue 14) and filmedbyroachy (issue 3) showed
+what stills and back to Movie does. SonyHax found on their own FX3 that the
+restart stays away with SteadyShot Off
+(https://github.com/SonyHax/fx3-open-gate-research, MIT licence, copyright
+SonyHax); none of their code or data is here. The rule and the code are Arcane
+Lantern's.
+Stormbreaker-248 found on their FX3, and in its program, that the item read the
+mode of Sony's step at a wrong place, and corrected it (this repository, issue
+22; https://github.com/Stormbreaker-248/fx3-patch-kit, commit 13b56bf,
+GPL-3.0). From that commit come the FX3's place and, in src/steps.py and
+src/emu_block.py of the Open Gate item, the check that follows the step's
+register and the step's true length. The other twelve places and the second
+check are Arcane Lantern's; Maximapple read the same 13 places on their own, and
+turbojosh22 the FX30's, who also ran the correction there (this repository,
+issue 44).
+The FX3's way into open gate without the playback button (src/menu.c THE DETOUR,
+src/steps.py _detour, their cases in src/emu_block.py, and the three places in
+src/bodies/ILME-FX3-7.02.toml) is by Stormbreaker-248 (this repository, issue 22;
+https://github.com/Stormbreaker-248/fx3-patch-kit), licensed under GPL-3.0-only
+as it was contributed. They ran it on their FX3. Maximapple read the same places
+and the order of the requests, and Athiril named the check before NONE.
+That the item tries a size a second time on the way into movie, after a sleep,
+goes back to turbojosh22, whose FX30 had the size only the second time (this
+repository, issue 44), to Stormbreaker-248, who replayed three causes of it in
+the item's emulator, two of which this cures, and to Maximapple, who read in
+the item that it refuses a size of which a part is only half there. On
+alexdknv's A7R V the item took a frame rate that Sony greys for good for a
+recording (issue 16); Maximapple read the same cause from that report. The code
+for both, and for the reason that the row Off now shows, is Arcane Lantern's.
+The camera's own stop behind the ZV-E10 II's restarts was read in its program
+by jeromykovatana and donisioloswijk122-oss (zve10ii-open-gate-test, issue 3)
+and by preston-inter (issue 9 there). Maximapple found the same stop in the
+FX3's program, and Stormbreaker-248 in their camera's log (this repository,
+issue 22). What the app says about that stop
+("Why did the camera restart?", apps/desktop/camera/ and
+apps/desktop/src-tauri/src/keptlog.rs) follows jeromykovatana's analysis
+(zve10ii-open-gate-test, issues 3, 4 and 6). The library that reads the log is
+Arcane Lantern's own, after the USB kits' read library.
+
+Contributors' changes to this repository's programs. Each keeps the copyright
+in their changes, licensed under GPL-3.0-only as they were contributed; what
+Arcane Lantern added on top of them is its own:
+- alexeiu: the USB engine's answer to a camera that refuses the data part of
+  the model query (crates/engine/src/transport.rs and src/usb/): it clears the
+  halted endpoint, reads the status and asks again while the camera is busy
+  (this repository, pull request 31; run on alexeiu's ZV-E1 and on Pewcell's
+  A7C II). Maximapple had found the same fault a day earlier (branch
+  engine-usb-bot-stall).
+- Maximapple (from branches of their copy of this repository): the write error
+  is kept when the clean-up after it fails too (crates/engine/src/step.rs); a
+  limit on the size of a service answer (crates/engine/src/answer.rs); Stop
+  ends a job of the start-up loader between its steps, and the app says when a
+  try's report could not be deleted from the camera
+  (apps/desktop/src-tauri/src/loader.rs); a card file is written, read back and
+  only then put in place of the old one (apps/desktop/src-tauri/src/card.rs);
+  the Setup screen forgets the last camera's run when another one is chosen
+  (apps/desktop/src/pages/SetupPage.tsx); and the extension tool's stricter
+  check of allocations and of code loaded into the coprocessor's memory
+  (tools/alext/lib.mjs).
+- Maximapple: the start-up loader's emulation and two of its tests run on Linux
+  itself, without WSL (loader/emu/emu.py, loader/tests/test_alb.py and
+  loader/tests/test_fatro.py; this repository, pull request 33).
+
+The Noise Reduction and Roll Lock menu (catalogue/features/nr-menu/ and its
+camera files) is Arcane Lantern's own code, except for the change behind its
+Roll Lock item. SerialDestructor asked for noise reduction control in movies.
+Maximapple made the first menu of this kind, for the ZV-E1
+(zve1-open-gate-test, pull request 59), and a list of off switches for 16
+bodies; both were read while this one was made. The noise reduction items use
+other places and hold none of that code. The Roll Lock item's change is
+Maximapple's: five instructions of the stabiliser's program, their new bytes
+and their order, as in the USB kits' "4-Axis Anamorphic IBIS Roll Lock"
+(zve1-open-gate-test pull request 58, a7iv-open-gate-test 29,
+a7cii-open-gate-test 19, a7siii-open-gate-test 21, fx30-open-gate-test 45,
+fx3-open-gate-test 31, a6700-open-gate-test 27, a7rv-open-gate-test 7).
+Copyright (C) 2026 Maximapple, licensed under GPL-3.0-only as it was
+contributed. The places on the A7CR were found with Arcane Lantern's research
+tools.
+
+The Log and gamut rows (catalogue/features/log-gamut-rows/ and its camera
+files) are Arcane Lantern's own code. Maximapple found that their block did not
+notice when the camera's image processor starts anew after a sleep, from a
+counter that cheilladalv-commits had seen in the clips of their A7C II (this
+repository, issue 32); the correction is written here.

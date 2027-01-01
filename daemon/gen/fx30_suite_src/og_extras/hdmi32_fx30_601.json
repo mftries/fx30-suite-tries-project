@@ -1,0 +1,118 @@
+{
+ "design": "hdmi3x2_fx30_601",
+ "build": "fx30_601",
+ "camera": "ILME-FX30 (FX30), firmware 6.01",
+ "title": "FX30 6.01: HDMI output shows the open gate 3:2 picture - clean HDMI pillarbox (1620x1080 in 1080p, 3240x2160 in 4K), Cinema OSD 3:2 inside the status bars (1216x810 / 2428x1620), and AF/tracking frames drawn on HDMI",
+ "kind": "ram_words",
+ "artifact": "cpapp-b.bin 6.01 (ILME-FX30), loaded image in coprocessor RAM: words in file, change made in RAM only",
+ "artifact_sha256": "2877ba56332e9157bfea7610b2ac8561e6edfbea9c26ff8bafa0531f8fe3a247",
+ "generated_by": "extracted from the fx30_cp_30p_v7 helper of gudelgado1/fx30-opengate-4k-pro (sources/fx30_cp_30p_v7.c), which carries these four groups next to its sensor and LCD work",
+ "ported_from": "fx30_cp_30p_v7 (4K Open Gate Pro, hardware-verified on ILME-FX30 6.01)",
+ "summary": {
+  "sites": 6,
+  "bytes": 58,
+  "guards": 9,
+  "groups": 4,
+  "clean_hdmi": "HDMI Info. Display = Off: 16:9 live view with the whole 3:2 picture pillarboxed, 1620x1080 in 1080p and 3240x2160 in 4K",
+  "cinema_osd": "HDMI Info. Display = On: 3:2 picture inside the Cinema status bars, 1216x810 in 1080p and 2428x1620 in 4K, pixel-symmetric side margins, no overlap with the top/bottom bars",
+  "af_on_hdmi": "Spot, Center Fix, Expand Spot, Zone, Wide and Tracking frames drawn on HDMI; the stock code drops them when the display is not the 4:3 rear panel",
+  "goes_with": "lcd32dsq_fx30_v1 (it already sets the 2/3 picture ratio the HDMI fit table reads) and the open-gate sensor and encoder steps; no site overlaps lcd32dsq_fx30_v1",
+  "why_stock_fails": "the VDF HDMI branch either takes the fill path (whole 16:9 screen, 3:2 picture stretched) or skips the fit table, and the Cinema OSD path hard-codes a 16:9 sub-rect"
+ },
+ "while_applied": [
+  "HDMI mirrors the open gate 3:2 picture with the right shape in clean HDMI and in Cinema OSD",
+  "the rear screen, EVF, stills, menus, Fn and playback are not changed by these sites",
+  "the AF/tracking bypass only fires when the display is HDMI and r0 == 2, so LCD frames keep the stock path",
+  "power switch off/on clears it with the rest of the coprocessor RAM; a battery pull returns stock"
+ ],
+ "not_checked": [
+  "on camera as this standalone design: the four groups were measured on an FX30 6.01 inside fx30_cp_30p_v7, not applied alone on top of kit v2",
+  "with a capture card: 1080p and 4K rects were read from the camera's monitor output and from the Atomos, not from a frame grabber",
+  "on PAL 25p: the VDF paths are frame-rate independent, but only 23.98p and 29.97p were run"
+ ],
+ "sites": [
+  {
+   "ram_address": "0x1e2cec",
+   "old": "01d10020",
+   "new": "01e00020",
+   "note": "0x1e2cec: VDF 0x001e2ce8: bne -> b, so (HDMI 16:9, Movie) consults the fit table instead of skipping it"
+  },
+  {
+   "ram_address": "0x1e2d40",
+   "old": "00000000",
+   "new": "02000000",
+   "note": "0x1e2d40: HDMI 16:9 + Movie 3:2: fill (0) -> pillarbox (2) = 1620x1080 in 1080p, 3240x2160 in 4K"
+  },
+  {
+   "ram_address": "0x1e322a",
+   "old": "bdf8300090b9484694f087f201280dd196f06df696f0eff6012807d1dde90812cdf800900eab404600f0a9f8",
+   "new": "0b9840f2e011c0f2681188420ed1bdf83e0000eb40004008adf83c00bdf82410091a4908adf8381000bf00bf",
+   "note": "0x1e322a: VDF 0x001e3114 Cinema OSD path: 44-byte Thumb-2 cave, out.w = (out.h * 3) >> 1 and out.x = (disp_W - out.w) >> 1, only when r10 == 4 (HDMI) and the OSD sub-rect is 480x360; 1216x810 in 1080p, 2428x1620 in 4K"
+  },
+  {
+   "ram_address": "0x1284e6",
+   "old": "02d0",
+   "new": "7ed0",
+   "note": "0x1284e6: cpActAfWindow: beq 0x1284ee -> beq 0x1285e6 (return 1) on HDMI, bypasses the 4:3 LCD +/-5px rect guard"
+  },
+  {
+   "ram_address": "0x128c9c",
+   "old": "02d0",
+   "new": "7dd0",
+   "note": "0x128c9c: cpActAfWindowRemoteSend: beq 0x128ca4 -> beq 0x128d9a (return 1) on HDMI"
+  },
+  {
+   "ram_address": "0x129462",
+   "old": "02d0",
+   "new": "7ed0",
+   "note": "0x129462: cpActTrackingFrame: beq 0x12946a -> beq 0x129562 (return 1) on HDMI"
+  }
+ ],
+ "guards": [
+  {
+   "ram_address": "0x1e2cec",
+   "bytes": "01d1002070470020052918d8dfe801f0",
+   "note": "16 bytes of stock 6.01 at 0x1e2cec"
+  },
+  {
+   "ram_address": "0x1e2d40",
+   "bytes": "00000000000000000000000002000000",
+   "note": "16 bytes of stock 6.01 at 0x1e2d40"
+  },
+  {
+   "ram_address": "0x1e322a",
+   "bytes": "bdf8300090b9484694f087f201280dd1",
+   "note": "16 bytes of stock 6.01 at 0x1e322a"
+  },
+  {
+   "ram_address": "0x1e3234",
+   "bytes": "87f201280dd196f06df696f0eff60128",
+   "note": "16 bytes of stock 6.01 at 0x1e3234"
+  },
+  {
+   "ram_address": "0x1e3240",
+   "bytes": "eff6012807d1dde90812cdf800900eab",
+   "note": "16 bytes of stock 6.01 at 0x1e3240"
+  },
+  {
+   "ram_address": "0x1e3246",
+   "bytes": "dde90812cdf800900eab404600f0a9f8",
+   "note": "16 bytes of stock 6.01 at 0x1e3246"
+  },
+  {
+   "ram_address": "0x1284e6",
+   "bytes": "02d0012809d030b92846b5f0e3f030b1",
+   "note": "16 bytes of stock 6.01 at 0x1284e6"
+  },
+  {
+   "ram_address": "0x128c9c",
+   "bytes": "02d0012809d030b92846b6f0b2f530b1",
+   "note": "16 bytes of stock 6.01 at 0x128c9c"
+  },
+  {
+   "ram_address": "0x129462",
+   "bytes": "02d0012809d030b94046bff0daf230b1",
+   "note": "16 bytes of stock 6.01 at 0x129462"
+  }
+ ]
+}

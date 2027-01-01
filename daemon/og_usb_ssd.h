@@ -27,3 +27,14 @@ int og_usb_ssd_disarm(int im_pid, char *out_msg, size_t out_cap);
 /* Non-blocking check for enumerated /dev/sda USB drive.
  * Returns 1 if /dev/sda is present with size > 0 (sets *out_gb), else 0. */
 int og_usb_ssd_check_drive(uint32_t *out_gb);
+
+/* Prepare USB-C Host for direct Linux backup (NO Slot-2 redirect to im.elf!).
+ * If Slot 2 was previously redirected to /dev/sda, unpatches it safely first so
+ * im.elf and the backup writer never touch the same exFAT filesystem concurrently.
+ * Returns 0 when /dev/sda is ready for exclusive backup access, <0 otherwise. */
+int og_usb_ssd_prepare_raw_host(int im_pid, uint32_t *out_gb, char *out_msg, size_t out_cap);
+
+/* AUTO SSD: poe a porta em modo host e espera o SSD, sem redirecionar o Slot 2.
+ * Para sair, use og_usb_ssd_disarm(). */
+int og_usb_ssd_wait_start(void);
+int og_usb_ssd_wait_poll(uint32_t *out_gb, int replug);

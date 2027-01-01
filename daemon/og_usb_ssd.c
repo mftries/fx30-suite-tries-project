@@ -598,3 +598,61 @@ int og_usb_ssd_disarm(int im_pid, char *out_msg, size_t out_cap) {
     if (out_msg && out_cap > 0) snprintf(out_msg, out_cap, "USB-C SSD OFF (SD)");
     return 0;
 }
+
+int og_usb_ssd_prepare_raw_host(int im_pid, uint32_t *out_gb, char *out_msg, size_t out_cap) {
+    if (out_gb) *out_gb = 0;
+    if (g_slot2_patched) {
+        sync();
+        unpatch_slot2_in_ram(im_pid);
+        usleep(250000u);
+    }
+    ensure_usb_scsi_kmods();
+
+    uint32_t gb = 0;
+    if (og_usb_ssd_check_drive(&gb)) {
+        if (out_gb) *out_gb = gb;
+        return 0;
+    }
+
+    (void)buspwr_set_role(BUSPWR_ROLE_DRP_HOST);
+    usleep(250000u);
+    if (fusb_read_state(NULL, NULL) == 0) {
+        g_used_fusb = 1;
+        uint8_t cc = beets_query_cc_lane();
+        if (cc != 0u) bringup_host_for_cc(cc);
+        for (int t = 0; t < 20; t++) {
+            if (og_usb_ssd_check_drive(&gb)) {
+                if (out_gb) *out_gb = gb;
+                return 0;
+            }
+            usleep(200000u);
+        }
+    }
+    if (out_msg && out_cap > 0) snprintf(out_msg, out_cap, "PLUGUE SSD NO USB-C");
+    return -1;
+}
+
+/* AUTO SSD: porta em modo host, SEM redirecionar o Slot 2. 0 = pronta para esperar o SSD. */
+int og_usb_ssd_wait_start(void) {
+    ensure_usb_scsi_kmods();
+    g_host_brought = 0;
+    (void)buspwr_set_role(BUSPWR_ROLE_DRP_HOST);
+    usleep(250000u);
+    if (fusb_read_state(NULL, NULL) != 0) {
+        (void)buspwr_set_role(BUSPWR_ROLE_SINK);
+        return -1;
+    }
+    g_used_fusb = 1;
+    return 0;
+}
+
+/* Retorna 1 se o SSD esta presente. replug=1: rele o lado do conector no proximo encaixe. */
+int og_usb_ssd_wait_poll(uint32_t *out_gb, int replug) {
+    if (og_usb_ssd_check_drive(out_gb)) return 1;
+    if (replug) g_host_brought = 0;
+    if (g_used_fusb && !g_host_brought) {
+        uint8_t cc = beets_query_cc_lane();
+        if (cc != 0u) bringup_host_for_cc(cc);
+    }
+    return 0;
+}

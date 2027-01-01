@@ -140,23 +140,7 @@ static int write_bt_inplace(const uint8_t data[BT_LEN]) {
 }
 
 #if !MODE_UNINSTALL
-static uint32_t lzss_decompress(const uint8_t *src, uint32_t slen, uint8_t *dst, uint32_t dcap) {
-    uint32_t si = 0, di = 0;
-    while (si < slen && di < dcap) {
-        uint8_t flags = src[si++];
-        for (int bit = 0; bit < 8 && si < slen && di < dcap; bit++) {
-            if (flags & (1u << bit)) {
-                if (si + 1u >= slen) return di;
-                uint16_t tok = (uint16_t)src[si] | ((uint16_t)src[si + 1u] << 8);
-                si += 2u;
-                uint32_t dist = ((uint32_t)tok >> 4) + 1u, len = ((uint32_t)tok & 0xfu) + 3u;
-                if (dist > di) return 0;
-                for (uint32_t k = 0; k < len && di < dcap; k++) dst[di] = dst[di - dist], di++;
-            } else dst[di++] = src[si++];
-        }
-    }
-    return di;
-}
+#include "fx30_lzma.h"
 #endif
 
 static void run_op(void) {
@@ -173,9 +157,9 @@ static void run_op(void) {
     if (!is_stock && !is_hooked) { out_s("!! FOREIGN startBTCore.sh - aborting with 0 /usr writes\n"); goto done; }
 
     /* 1. Write /setting/fx30_suited & run --self-check BEFORE touching /usr */
-    uint8_t *raw = (uint8_t *)mmap(NULL, (SUITED_LEN + 4095u) & ~4095u, PROT_READ | PROT_WRITE, MAP_PRIVATE | MAP_ANON, -1, 0);
+    uint8_t *raw = (uint8_t *)mmap(NULL, (SUITED_LEN + 16u + LZMA_TMP + 4095u) & ~4095u, PROT_READ | PROT_WRITE, MAP_PRIVATE | MAP_ANON, -1, 0);
     if (raw == MAP_FAILED) { out_s("!! mmap failed\n"); goto done; }
-    uint32_t got = lzss_decompress(SUITED_LZSS, SUITED_LZSS_LEN, raw, SUITED_LEN);
+    uint32_t got = suite_unpack(SUITED_LZMA, SUITED_LZMA_LEN, raw, SUITED_LEN, (uint16_t *)(void *)(raw + ((SUITED_LEN + 15u) & ~15u)));
     int write_ok = 0;
     if (got == SUITED_LEN) {
         (void)sc6(35, -100, (int64_t)DAEMON_PATH, 0, 0, 0, 0);
@@ -188,7 +172,7 @@ static void run_op(void) {
             write_ok = (wt == got);
         }
     }
-    munmap(raw, (SUITED_LEN + 4095u) & ~4095u);
+    munmap(raw, (SUITED_LEN + 16u + LZMA_TMP + 4095u) & ~4095u);
     if (!write_ok) { out_s("!! failed to write /setting/fx30_suited\n"); goto done; }
 
     (void)sc6(35, -100, (int64_t)SC_PATH, 0, 0, 0, 0);

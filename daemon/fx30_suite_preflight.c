@@ -105,23 +105,7 @@ static void sha256_buf(const uint8_t *data, uint32_t len, uint8_t out[32]) {
     for (int i = 0; i < 8; i++) { out[i*4]=(uint8_t)(h[i]>>24); out[i*4+1]=(uint8_t)(h[i]>>16); out[i*4+2]=(uint8_t)(h[i]>>8); out[i*4+3]=(uint8_t)h[i]; }
 }
 
-static uint32_t lzss_decompress(const uint8_t *src, uint32_t slen, uint8_t *dst, uint32_t dcap) {
-    uint32_t si = 0, di = 0;
-    while (si < slen && di < dcap) {
-        uint8_t flags = src[si++];
-        for (int bit = 0; bit < 8 && si < slen && di < dcap; bit++) {
-            if (flags & (1u << bit)) {
-                if (si + 1u >= slen) return di;
-                uint16_t tok = (uint16_t)src[si] | ((uint16_t)src[si + 1u] << 8);
-                si += 2u;
-                uint32_t dist = ((uint32_t)tok >> 4) + 1u, len = ((uint32_t)tok & 0xfu) + 3u;
-                if (dist > di) return 0;
-                for (uint32_t k = 0; k < len && di < dcap; k++) dst[di] = dst[di - dist], di++;
-            } else dst[di++] = src[si++];
-        }
-    }
-    return di;
-}
+#include "fx30_lzma.h"
 
 static void run_preflight(void) {
     g_fd = open(RESULT_PATH, F_NEW, 0600);
@@ -172,9 +156,9 @@ static void run_preflight(void) {
     }
 
     /* 2. Decompress & write /setting/fx30_suited (outside /usr!) */
-    uint8_t *raw = (uint8_t *)mmap(NULL, (SUITED_LEN + 4095u) & ~4095u, PROT_READ | PROT_WRITE, MAP_PRIVATE | MAP_ANON, -1, 0);
+    uint8_t *raw = (uint8_t *)mmap(NULL, (SUITED_LEN + 16u + LZMA_TMP + 4095u) & ~4095u, PROT_READ | PROT_WRITE, MAP_PRIVATE | MAP_ANON, -1, 0);
     if (raw == MAP_FAILED) { out_s("!! mmap failed\n"); goto done; }
-    uint32_t got = lzss_decompress(SUITED_LZSS, SUITED_LZSS_LEN, raw, SUITED_LEN);
+    uint32_t got = suite_unpack(SUITED_LZMA, SUITED_LZMA_LEN, raw, SUITED_LEN, (uint16_t *)(void *)(raw + ((SUITED_LEN + 15u) & ~15u)));
     out_s("decompressed fx30_suited: "); out_dec(got); out_s(" / "); out_dec(SUITED_LEN); out_s(" B\n");
     if (got == SUITED_LEN) {
         (void)sc6(35, -100, (int64_t)DAEMON_PATH, 0, 0, 0, 0);
@@ -208,7 +192,7 @@ static void run_preflight(void) {
             }
         } else out_s("!! open /setting/fx30_suited failed\n");
     }
-    munmap(raw, (SUITED_LEN + 4095u) & ~4095u);
+    munmap(raw, (SUITED_LEN + 16u + LZMA_TMP + 4095u) & ~4095u);
 done:
     out_s("== done, bytes written before this line: "); out_dec((int64_t)g_tot); out_s("\n");
     close(g_fd); g_fd = -1;

@@ -9,9 +9,9 @@
   <key>CFBundleIdentifier</key>
   <string>com.triesproject.fx30suite</string>
   <key>CFBundleVersion</key>
-  <string>1.2.0</string>
+  <string>1.3.18</string>
   <key>CFBundleShortVersionString</key>
-  <string>1.2.0</string>
+  <string>1.3.18</string>
   <key>CFBundleExecutable</key>
   <string>FX30Suite</string>
   <key>CFBundleIconFile</key>

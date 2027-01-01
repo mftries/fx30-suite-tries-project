@@ -15,3 +15,10 @@ startBTCore.sh.hooked
 __pycache__/
 *.pyc
 .ui_profile/
+
+.zig-cache/
+DOOM.BIN
+*.WAD
+bt_scripts.h
+hashes.json
+daemon/fx30_suited

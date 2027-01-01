@@ -1,147 +1,319 @@
-# TRIES PROJECT — Sony ILME-FX30 (Ver. 6.01) Suite
+# TRIES PROJECT — FX30 Suite (Sony ILME-FX30, firmware 6.01)
 
-> **Hardware-verified on physical Sony ILME-FX30 (Ver. 6.01)**
-> **Windows Single-EXE + macOS Universal `.dmg` (Apple Silicon & Intel)**
-> Zero Sony firmware binary (`/usr`) modifications · Zero NVRAM writes · 1-Click Uninstall & SD Kill-Switch (`FX30_SUITE.OFF`)
+[![Release](https://img.shields.io/github/v/release/mftries/fx30-suite-tries-project?style=flat-square&color=f59e0b)](https://github.com/mftries/fx30-suite-tries-project/releases/latest)
 
-[![Latest Release](https://img.shields.io/github/v/release/mftries/fx30-suite-tries-project?style=flat-square&color=f59e0b)](https://github.com/mftries/fx30-suite-tries-project/releases/latest)
-[![Camera](https://img.shields.io/badge/Camera-Sony%20ILME--FX30%20v6.01-black?style=flat-square)](#)
-[![Platforms](https://img.shields.io/badge/Platforms-Windows%20%7C%20macOS%20Universal-2563eb?style=flat-square)](#)
+**[Português](#português) · [English](#english) · [Novidades / Changelog](CHANGELOG.md)**
+
+![Menu da v1.3.18 / v1.3.18 menu](docs/menu.png)
 
 ---
 
-## ✨ Features / Recursos (`v1.3.4`)
+# Português
 
-### 1. On-Camera TRIES PROJECT RAM Menu (`EN` / `PT-BR`)
-Open directly on the FX30 LCD — **no PC or USB cable needed** after installing the Permanent Suite!
-- **Hold Center Button (`OK`, between Peaking & Zebra) ≥ 1.0 s** to open the compact anti-flicker overlay menu (`100% read-only` on `im.elf`, zero Power-switch freeze).
-- **8 items inside the menu:**
-  1. **`1. OPEN GATE 3.8K`** (`ON / OFF` · locked as `[LOCK]` while 5.7K is active)
-  2. **`2. 5.7K (XAVC S 4K)`** (`ON / 0NVR` · 100% RAM-Only, Zero NVRAM, auto-disables 3.8K first, auto-refreshes live view, auto-cleans on Power-off!)
-  3. **`3. USB-C SSD 10G`** (`ON / OFF` · live `GB` + `10G`/`5G` link speed detection)
-  4. **`4. PLAYBACK 3:2`** (`P29` · in-camera playback of 3:2 Open Gate clips)
-  5. **`5. REFRESH VIEW / ATUALIZAR TELA`** (manual live-view reload — Refresh only runs when triggered inside the menu!)
-  6. **`6. CLEAR NVRAM/5.7K / LIMPAR NVRAM/5.7K`** (`[RESET]` · cleans any 5.7K RAM residue + checks/resets NVRAM `0x0155d630 -> 0` K17 recovery so Open Gate 3.8K always re-enables cleanly!)
-  7. **`7. LANGUAGE / IDIOMA`** (`PT-BR ↔ EN`, persisted in `/setting/fx30_lang.dat`)
-  8. **`8. CLOSE MENU / FECHAR MENU`**
+Open Gate 3:2, gravação em SSD USB-C, backup do cartão e outras funções para a Sony FX30, num menu que abre na própria câmera. Instala pelo Windows ou pelo Mac e pode ser desinstalado.
 
-### 2. Open Gate 3:2 — 3.8K (`3840×2560`) + `XAVC S-I 4K` + `XML 3:2`
-- **Automatic on boot** (100% RAM patches: `L5 + L16 + L19 + S16`), toggleable anytime ON ↔ OFF (`16:9` stock).
-- **Supported codecs in 3.8K Open Gate (`23.98p` NTSC / `25p` PAL):**
-  - **`XAVC S-I 4K` All-Intra (`240M 4:2:2 10-bit`, `23.98p / 25p / 29.97p`)** — via `og_xavcsi_fx30_601` (PR #37).
-  - **`XAVC S 4K`** (`4:2:2 10-bit` & `4:2:0 8-bit`, `23.98p / 25p`).
-  - **`XAVC HS 4K`** (`4:2:0 10-bit`, `23.98p / 25p` — *avoid `XAVC HS 4:2:2 10-bit` on FW 6.01*).
-- **NRT XML 3:2 Fix (`nrt_xml_fx30_601_guarded`, PR #30):** writes `pixel="3840" numOfVerticalLine="2560"` to both `*M01.XML` sidecars and embedded MP4 `meta -> xml ` atoms while keeping `<Device>` / gyro metadata intact for **Gyroflow** and **Catalyst Browse** (and leaving DCI `4096×2160`, `1080p`, and `720p` untouched).
+> **Só para a FX30 com firmware 6.01.** Software experimental e não oficial, sem ligação com a Sony. Você assume o risco.
+>
+> Parte da v1.3.18 ainda não foi confirmada na câmera. Veja [o que já foi testado](#o-que-já-foi-testado) antes de instalar. A [v1.3.5](https://github.com/mftries/fx30-suite-tries-project/releases/tag/v1.3.5) continua disponível.
 
-### 3. 5.7K 3:2 (`5760×3840`) — 100% RAM-Only, ZERO NVRAM!
-- Uses the **PR #48 volatile `.text` patch** (`og57cp_volatile_fx30_v1` in `HsTypeToIndex`) instead of the legacy `K16` write to `0x0155d630` (non-volatile CamShadow/NVRAM).
-- **Strict safety guards:**
-  - Verifies **`0x0155d630 == 0`** and all 11 byte-level guards before writing a single byte.
-  - **Never persisted** across reboots — powering off the camera restores 100% stock with zero NVRAM trace.
-  - **Automatic safety interlock:** enabling 5.7K automatically disables 3.8K first; while 5.7K is ON, 3.8K is locked (`[LOCK]`) both in the menu and on the `Focus Mag (5)` shortcut.
-- **Format requirement:** **`XAVC S 4K` (`23.98p` / `25p`)** (~300 Mbps — use a fast **USB-C SSD 10G** or **CFexpress Type A** card!).
+## O que ela faz
 
-### 4. USB-C SSD `10G` (10 Gbps) Recording — Zero `ptrace` Engine
-- Rewritten with **zero `ptrace` on `im.elf`**, eliminating SD1 and Power-switch lockups!
-- Uses native Sony BIONZ XR **Beets `CC1`/`CC2` SuperSpeed polarity** (`/proc/udm/usb_beets` + `/proc/udm/usb_portMonitor` + `/proc/udm/fusb`), transient `/dev/usb/buspwr` (`BUSPWR_ROLE_SINK = 1` on disarm + auto-disarm on `SIGTERM`), and **pure sysfs polling** (`/sys/block/sda/size`).
-- **Online-gated Slot 2 takeover:** Slot 1 (`SD1`) and Slot 2 (`SD2`) remain 100% stock until `/dev/sda` actually enumerates; unplugging or disarming cleanly restores Slot 2 → SD and normal Power-switch shutdown.
+Segure o **botão central (OK) por 1 segundo** para abrir o menu. Cima e baixo escolhem, os lados trocam de aba, OK ativa e MENU sai.
 
-### 5. In-Camera 3:2 Playback (`P29` / `avdec8k_fx30_v1`)
-- Always active on boot in RAM — plays back `3840×2560` Open Gate clips directly on the FX30 LCD without `"Cannot display"` errors.
+| Aba | Item | Para que serve |
+|---|---|---|
+| **IMAGEM** | Open Gate 3.8K | Grava o sensor inteiro em 3:2 (3840×2560) |
+| | 5.7K XAVC S 4K | Grava 5760×3840 com a câmera em XAVC S 4K, 23.98p ou 25p |
+| | RAW 4.7K | Experimental: um toque na lixeira grava um clipe CinemaDNG. Exige [preparar o SSD](#raw-47k-experimental) |
+| | Playback 3:2 | Mostra os vídeos 3:2 na câmera |
+| **QUALIDADE** | Full HD do 6K | 1080p em 60p e 50p a partir da leitura 6K do sensor |
+| | Redução de ruído | Desligada, deixa mais detalhe e mais grão |
+| | 4K 200/300 Mbps | Aumenta a taxa do XAVC S e do XAVC HS em 24/25/30p |
+| **SSD** | Gravar no SSD | Grava no SSD USB-C pelo Slot 2 |
+| | Backup do cartão | Copia os vídeos e as fotos do Slot 1 para o SSD |
+| | Auto ao plugar SSD | Pergunta o que fazer quando o SSD é conectado |
+| **SISTEMA** | Atualizar tela, Idioma, DOOM, Limpar NVRAM/5.7K, Fechar | |
 
-### 6. Desktop App (`Permanent Suite` + `RAM-Only` Tabs)
-- **Windows (`FX30_Suite_v1.3.4.exe`):** single portable native Win32 `.exe` (PT/EN UI, embedded Zadig USB driver helper, `Restore USB (SD)` 1-click revert to `USBSTOR`, `Make BMP` tool, 7-module CT6 15/15 verification).
-- **macOS (`FX30_Suite_macOS_v1.3.4.dmg`):** self-contained Universal (`arm64` Apple Silicon + `x86_64` Intel) `.app` with native `/usr/bin/sudo -A` (works with **SIP ON**!).
-- **RAM-Only Tab (Zero Flash Writes):** test `Open Gate 3.8K`, `Playback 3:2`, `USB-C SSD`, or `Boot Splash` *(⚠️ marked **Experimental / Not Recommended**)* purely in RAM without installing anything.
+Com o Open Gate ou o 5.7K ligados, entram junto a correção da área de foco em 3:2, a correção de pixels quentes e a saída HDMI em 3:2.
 
----
+Os ajustes de imagem ficam só na RAM. A câmera lembra se o Open Gate 3.8K estava ligado e o aplica de novo ao iniciar; o 5.7K e a aba QUALIDADE voltam ao normal quando a câmera reinicia.
 
-## 🎮 Camera Controls & Shortcuts / Atalhos na Câmera
+### Atalhos
 
-| Button / Botão | Action / Ação |
+| Botão | Ação |
 |---|---|
-| **Center Button (`OK`)** hold ≥ 1.0 s | Open **TRIES PROJECT RAM Menu** (`EN / PT-BR`, Refresh is inside this menu) |
-| **Focus Mag (`5 / C5`)** hold ≥ 1.2 s | Quick toggle **Open Gate 3.8K ON ↔ 16:9 OFF** + Auto-Refresh *(locked while 5.7K is ON)* |
-| **Trash (`4 / C4`)** hold ≥ 1.5 s | Quick toggle **USB-C SSD 10G ON ↔ OFF (SD)** |
-| **Playback 3:2 (`P29`)** | Active automatically on boot |
+| OK, 1 s | Abre o menu |
+| C5 (lupa de foco), 1,2 s | Liga e desliga o Open Gate 3.8K |
+| Lixeira, 1,5 s | Liga e desliga a gravação no SSD |
+| Lixeira, toque curto | Grava um clipe RAW, se o RAW 4.7K estiver ligado |
+
+## Instalar ou atualizar
+
+Na câmera: bateria acima de 70%, Bluetooth ligado e **MENU → Configuração → USB → Modo de conexão USB → Armazenamento em massa (MSC)**.
+
+**Windows**
+1. Baixe o `FX30_Suite_v1.3.18.exe` em [Releases](https://github.com/mftries/fx30-suite-tries-project/releases/latest).
+2. Conecte a FX30 pela USB-C e abra o programa.
+3. Na primeira vez, clique em **Instalar Driver USB (Zadig)** e instale o `libusb-win32` para a `ILME-FX30`. Repita para o `Sony USB Device` quando ele aparecer.
+4. Clique em **1. Pré-voo / Atualizar Suíte** e espere `PREFLIGHT_ALL_PASS`. Se aparecer `FAIL`, pare.
+5. Primeira instalação: clique em **2. Instalar Suíte Permanente**. Quem já tem a suíte só precisa do passo 4.
+6. Desconecte o cabo e reinicie a câmera.
+
+Para voltar a ver o cartão da câmera no Windows, use **Restaurar USB (SD)**.
+
+**macOS**
+1. Baixe o `FX30_Suite_macOS_v1.3.18.dmg` e arraste o **FX30 Suite** para **Aplicativos**.
+2. Na primeira vez, clique com o botão direito e escolha **Abrir**.
+3. Siga os passos 4 a 6 acima. O Mac pede a senha de administrador e não precisa do Zadig.
+
+Não tire o cabo nem a bateria durante a instalação.
+
+## Como usar
+
+### Gravar no SSD
+O SSD precisa estar em **exFAT**.
+1. Deixe o **Slot 2 vazio**.
+2. Ligue **SSD → Gravar no SSD**, ou segure a lixeira por 1,5 s.
+3. Conecte o SSD e espere o aviso com o tamanho dele.
+4. Coloque um cartão SD qualquer no Slot 2. Ele só avisa a câmera que há mídia ali; a gravação vai para o SSD.
+5. Escolha o Slot 2 como mídia de gravação e grave.
+
+Pare a gravação antes de tirar o SSD.
+
+### Backup do cartão
+1. Com o cartão no Slot 1, conecte o SSD em exFAT. Ative antes **Auto ao plugar SSD** para a câmera perguntar sozinha, ou abra **SSD → Backup do cartão**.
+2. A tela mostra porcentagem, velocidade, tempo restante e arquivo atual. Segure MENU para cancelar.
+3. A cópia fica na pasta `FX30_BACKUP` do SSD. Arquivos que já estão lá com o mesmo tamanho são pulados.
+
+O cartão só é lido. **A suíte não compara a cópia com o original:** confira os arquivos no computador antes de formatar o cartão.
+
+### Open Gate 3.8K
+Use um destes formatos:
+- XAVC S-I 4K, 4:2:2 10 bits: 23.98p, 25p ou 29.97p
+- XAVC S 4K, 4:2:2 10 bits ou 4:2:0 8 bits: 23.98p ou 25p
+- XAVC HS 4K, 4:2:0 10 bits: 23.98p ou 25p. Evite o XAVC HS em 4:2:2 10 bits
+
+### 5.7K
+Ligue pelo menu e use **XAVC S 4K em 23.98p ou 25p**, com um cartão rápido ou SSD. O 3.8K é desligado antes, e para voltar a ele é preciso desligar o 5.7K.
+
+### RAW 4.7K (experimental)
+Cada quadro tem cerca de 24 MB, mais do que o SSD conseguiu receber em tempo real nos nossos testes. **Espere perda de quadros.**
+1. No Windows, com o [Node.js](https://nodejs.org), reserve espaço no SSD em exFAT: `node windows/raw_pool.js prep E: 32`, trocando `E:` pela letra do SSD e `32` pelo tamanho em GB.
+2. Na câmera, ligue o RAW 4.7K e toque na lixeira para gravar.
+3. No computador, extraia os clipes: `node windows/raw_pool.js extract E:\FX3_RAW\RAW_POOL.FX3 C:\FX30_RAW_DNG`
+
+### DOOM
+1. Baixe o `FX30_DOOM_v1.3.18.zip` e copie o `DOOM.BIN` para a raiz de um cartão **exFAT** ou do SSD. Cartões de até 32 GB costumam vir em FAT32, que a suíte não lê.
+2. Copie também o `DOOM1.WAD`, da versão shareware 1.9, que não vem no pacote. O SHA-1 dele é `5b2e249b9c5133ec987b3ea77596381dc0d6bc1d`. `DOOM.WAD` e `DOOM2.WAD` do seu próprio jogo também são procurados, mas não foram testados.
+3. Abra **SISTEMA → DOOM**.
+
+O `DOOM.BIN` precisa ser da mesma versão da suíte. O jogo não tem som e as partidas salvas somem ao desligar.
+
+| Botão | No jogo | Botão | No jogo |
+|---|---|---|---|
+| Direcional | Andar e virar | C3 | Liga e desliga a corrida |
+| C1 ou AF-ON | Atirar | C5 | Mapa |
+| OK ou FN | Abrir porta | MENU | Menu do jogo |
+| Zoom | Andar de lado | PLAY | Responder "sim" |
+| C2 | Trocar de arma | Lixeira, 1 s | Sair |
+
+## O que já foi testado
+
+| Recurso | Na câmera | No computador |
+|---|---|---|
+| Open Gate 3.8K, 5.7K, playback 3:2 e SSD | Sim, em versões anteriores | Sim |
+| Backup e pergunta ao plugar o SSD | Sim, na v1.3.8 | Sim |
+| Instalador novo (pré-voo) | Sim, na v1.3.12 | Sim |
+| Botões do menu separados da câmera | Sim, na v1.3.15 | Sim |
+| Menu sem a tela da câmera por cima (v1.3.16) | **Ainda não** | Sim |
+| DOOM | Abriu na v1.3.17 e fechou sozinho. **A correção da v1.3.18 ainda não foi confirmada** | Sim |
+| Foco em 3:2, Full HD do 6K, redução de ruído, 200/300 Mbps | **Ainda não** | Sim |
+| Pixels quentes e HDMI 3:2 | Só as conferências do pré-voo; o resultado na imagem **ainda não** | Sim |
+| Aplicativo de Mac com a v1.3.18 | **Ainda não** | Sim, em simulação |
+
+Se você testar algum desses itens, conte em [Issues](https://github.com/mftries/fx30-suite-tries-project/issues).
+
+## Emergência e desinstalação
+
+Crie um arquivo vazio com um destes nomes na raiz do cartão e ligue a câmera:
+
+| Arquivo | Efeito |
+|---|---|
+| `FX30_SUITE.OFF` | A suíte não inicia |
+| `FX30_OG.OFF` | Não liga o Open Gate |
+| `FX30_FOCO.OFF` | Não aplica a correção de foco |
+| `FX30_DDX.OFF` | Não aplica a correção de pixels quentes |
+| `FX30_HDMI32.OFF` | Não aplica o HDMI 3:2 |
+
+Para remover tudo, use **3. Desinstalar** no programa. Na memória permanente a suíte ocupa `/setting` e troca um arquivo de script de 503 bytes, `/usr/bin/startBTCore.sh`; a desinstalação devolve o script original. Os programas da Sony não são alterados no disco da câmera.
 
 ---
 
-## 📖 Step-by-Step Instructions / Passo a Passo
+# English
 
-### A. Installation / Instalação
+Open Gate 3:2, USB-C SSD recording, card backup and more for the Sony FX30, from a menu that opens on the camera itself. It installs from Windows or macOS and can be uninstalled.
 
-#### Windows
-1. Download **`FX30_Suite_v1.3.4.exe`** from **[Releases](https://github.com/mftries/fx30-suite-tries-project/releases/latest)**.
-2. On your **FX30 (Firmware 6.01)**: set **`MENU → Setup → USB → USB Connection Mode → Mass Storage (MSC)`**, ensure **Bluetooth = On**, and battery > 50%.
-3. Connect the FX30 via USB-C and run **`FX30_Suite_v1.3.4.exe`**.
-4. **First time on Windows:** click **`Install USB Driver (Zadig)`** and install `libusb-win32` for `ILME-FX30` (`054C:0E0E`), and then for `Sony USB Device` (`054C:0336`) when it enters Service Mode.
-   - *Tip:* Whenever you want to read your SD card via USB in Windows Explorer again, click **`Restore USB (SD)`** inside the app to revert to stock `USBSTOR`.
-5. Click **`1. Pre-flight / Update Suite`** (verifies 6/6 subsystems & 15/15 CT6 checks) → **`2. Install Permanent Suite`**.
-6. Unplug USB and reboot the camera *(if running a second USB session back-to-back, pull the battery for ~5 s for a clean cold boot)*.
+> **For the FX30 on firmware 6.01 only.** Unofficial, experimental software, not affiliated with Sony. Use it at your own risk.
+>
+> Parts of v1.3.18 have not been confirmed on a camera yet. Read [what has been tested](#what-has-been-tested) before installing. [v1.3.5](https://github.com/mftries/fx30-suite-tries-project/releases/tag/v1.3.5) is still available.
 
-#### macOS (Apple Silicon & Intel — SIP ON)
-1. Download **`FX30_Suite_macOS_v1.3.4.dmg`** from **[Releases](https://github.com/mftries/fx30-suite-tries-project/releases/latest)**.
-2. Drag **`FX30 Suite.app`** into **Applications**.
-3. First launch: right-click → **Open** (or run `xattr -cr "/Applications/FX30 Suite.app"` in Terminal).
-4. Connect the FX30 in **USB Mass Storage (MSC)** mode, run **`Pre-flight`** → **`Install Permanent Suite`**, and enter your macOS password when prompted.
+## What it does
+
+Hold the **center button (OK) for 1 second** to open the menu. Up and down select, left and right change tabs, OK activates and MENU closes.
+
+| Tab | Item | What it is for |
+|---|---|---|
+| **IMAGE** | Open Gate 3.8K | Records the full sensor in 3:2 (3840×2560) |
+| | 5.7K XAVC S 4K | Records 5760×3840 with the camera set to XAVC S 4K, 23.98p or 25p |
+| | RAW 4.7K | Experimental: a short press on Trash records a CinemaDNG clip. The [SSD must be prepared](#raw-47k-experimental-1) |
+| | Playback 3:2 | Plays 3:2 clips on the camera |
+| **QUALITY** | Full HD from 6K | 1080p at 60p and 50p from the 6K sensor readout |
+| | Noise reduction | Turning it off keeps more detail and more grain |
+| | 4K 200/300 Mbps | Raises the XAVC S and XAVC HS bitrate at 24/25/30p |
+| **SSD** | Record to SSD | Records to the USB-C SSD through Slot 2 |
+| | Card backup | Copies videos and photos from Slot 1 to the SSD |
+| | Ask when SSD plugs | Asks what to do when the SSD is connected |
+| **SYSTEM** | Refresh view, Language, DOOM, Clear NVRAM/5.7K, Close | |
+
+With Open Gate or 5.7K on, three fixes are applied with it: the 3:2 focus area, hot pixels, and 3:2 HDMI output.
+
+Image changes live in RAM only. The camera remembers whether Open Gate 3.8K was on and applies it again at startup; 5.7K and the QUALITY tab return to normal when the camera restarts.
+
+### Shortcuts
+
+| Button | Action |
+|---|---|
+| OK, 1 s | Opens the menu |
+| C5 (focus magnifier), 1.2 s | Turns Open Gate 3.8K on and off |
+| Trash, 1.5 s | Turns SSD recording on and off |
+| Trash, short press | Records a RAW clip, if RAW 4.7K is on |
+
+## Install or update
+
+On the camera: battery above 70%, Bluetooth on, and **MENU → Setup → USB → USB Connection Mode → Mass Storage (MSC)**.
+
+**Windows**
+1. Download `FX30_Suite_v1.3.18.exe` from [Releases](https://github.com/mftries/fx30-suite-tries-project/releases/latest).
+2. Connect the FX30 over USB-C and open the app.
+3. The first time, click **Install USB Driver (Zadig)** and install `libusb-win32` for `ILME-FX30`. Do the same for `Sony USB Device` when it appears.
+4. Click **1. Pre-flight / Update Suite** and wait for `PREFLIGHT_ALL_PASS`. If you see `FAIL`, stop.
+5. First install: click **2. Install Permanent Suite**. If you already have the suite, step 4 is enough.
+6. Unplug the cable and restart the camera.
+
+To see the camera's card in Windows again, use **Restore USB (SD)**.
+
+**macOS**
+1. Download `FX30_Suite_macOS_v1.3.18.dmg` and drag **FX30 Suite** to **Applications**.
+2. The first time, right-click it and choose **Open**.
+3. Follow steps 4 to 6 above. macOS asks for the administrator password and does not need Zadig.
+
+Do not remove the cable or the battery while installing.
+
+## How to use it
+
+### Record to the SSD
+The SSD must be formatted as **exFAT**.
+1. Leave **Slot 2 empty**.
+2. Turn on **SSD → Record to SSD**, or hold Trash for 1.5 s.
+3. Connect the SSD and wait for the message with its size.
+4. Insert any SD card in Slot 2. It only tells the camera that media is present; recording goes to the SSD.
+5. Set Slot 2 as the recording media and record.
+
+Stop recording before unplugging the SSD.
+
+### Card backup
+1. With the card in Slot 1, connect the exFAT SSD. Turn on **Ask when SSD plugs** beforehand to be asked automatically, or open **SSD → Card backup**.
+2. The screen shows percentage, speed, time left and the current file. Hold MENU to cancel.
+3. Copies go to the `FX30_BACKUP` folder on the SSD. Files already there with the same size are skipped.
+
+The card is only read. **The suite does not compare the copy with the original:** check the files on a computer before formatting the card.
+
+### Open Gate 3.8K
+Use one of these formats:
+- XAVC S-I 4K, 4:2:2 10-bit: 23.98p, 25p or 29.97p
+- XAVC S 4K, 4:2:2 10-bit or 4:2:0 8-bit: 23.98p or 25p
+- XAVC HS 4K, 4:2:0 10-bit: 23.98p or 25p. Avoid XAVC HS 4:2:2 10-bit
+
+### 5.7K
+Turn it on in the menu and use **XAVC S 4K at 23.98p or 25p**, with a fast card or SSD. It turns 3.8K off first, and you must turn 5.7K off before going back to 3.8K.
+
+### RAW 4.7K (experimental)
+Each frame is about 24 MB, more than the SSD could take in real time in our tests. **Expect dropped frames.**
+1. On Windows, with [Node.js](https://nodejs.org), reserve space on the exFAT SSD: `node windows/raw_pool.js prep E: 32`, replacing `E:` with the SSD's letter and `32` with the size in GB.
+2. On the camera, turn on RAW 4.7K and press Trash to record.
+3. On the computer, extract the clips: `node windows/raw_pool.js extract E:\FX3_RAW\RAW_POOL.FX3 C:\FX30_RAW_DNG`
+
+### DOOM
+1. Download `FX30_DOOM_v1.3.18.zip` and copy `DOOM.BIN` to the root of an **exFAT** card or the SSD. Cards up to 32 GB are usually FAT32, which the suite cannot read.
+2. Also copy `DOOM1.WAD` from the 1.9 shareware release, which is not included. Its SHA-1 is `5b2e249b9c5133ec987b3ea77596381dc0d6bc1d`. The suite also looks for `DOOM.WAD` and `DOOM2.WAD` from your own copy of the game, but those are untested.
+3. Open **SYSTEM → DOOM**.
+
+`DOOM.BIN` must come from the same version as the suite. There is no sound, and saved games are lost at power-off.
+
+| Button | In the game | Button | In the game |
+|---|---|---|---|
+| D-pad | Move and turn | C3 | Run on/off |
+| C1 or AF-ON | Fire | C5 | Map |
+| OK or FN | Open doors | MENU | Game menu |
+| Zoom | Strafe | PLAY | Answer "yes" |
+| C2 | Change weapon | Trash, 1 s | Quit |
+
+## What has been tested
+
+| Feature | On a camera | On a computer |
+|---|---|---|
+| Open Gate 3.8K, 5.7K, 3:2 playback and SSD | Yes, in earlier versions | Yes |
+| Backup and the question when the SSD is plugged in | Yes, in v1.3.8 | Yes |
+| New installer (pre-flight) | Yes, in v1.3.12 | Yes |
+| Menu buttons kept away from the camera | Yes, in v1.3.15 | Yes |
+| Menu without the camera screen drawing over it (v1.3.16) | **Not yet** | Yes |
+| DOOM | Opened in v1.3.17 and closed by itself. **The v1.3.18 fix is not confirmed yet** | Yes |
+| 3:2 focus, Full HD from 6K, noise reduction, 200/300 Mbps | **Not yet** | Yes |
+| Hot pixels and 3:2 HDMI | Pre-flight checks only; the result in the image **not yet** | Yes |
+| macOS app with v1.3.18 | **Not yet** | Yes, simulated |
+
+If you try any of these, please report it in [Issues](https://github.com/mftries/fx30-suite-tries-project/issues).
+
+## Emergency and uninstall
+
+Create an empty file with one of these names in the root of the card and turn the camera on:
+
+| File | Effect |
+|---|---|
+| `FX30_SUITE.OFF` | The suite does not start |
+| `FX30_OG.OFF` | Open Gate stays off |
+| `FX30_FOCO.OFF` | Skips the focus fix |
+| `FX30_DDX.OFF` | Skips the hot pixel fix |
+| `FX30_HDMI32.OFF` | Skips 3:2 HDMI |
+
+To remove everything, use **3. Uninstall** in the app. In permanent storage the suite uses `/setting` and replaces one 503-byte script, `/usr/bin/startBTCore.sh`; uninstalling restores the original script. Sony's own programs are not changed in the camera's storage.
 
 ---
 
-### B. How to Record to USB-C SSD `10G` / Como usar o SSD USB-C `10G`
+# Código, créditos e licença / Source, credits and license
 
-> ⚠️ **Important order / Ordem exata:** always keep **Slot 2 empty** before plugging in the SSD, so the camera mounts Slot 2 through the SSD driver!
+- `daemon/`: programa da câmera e instaladores / camera program and installers
+- `doom/`: motor do DOOM / DOOM engine
+- `windows/`, `macos/`: aplicativos / apps
 
-1. **Leave Slot 2 empty** (keep your SD card out of Slot 2 for now).
-2. **Enable USB-C SSD:** hold **Trash (`4`) ≥ 1.5 s** (or select **`3. USB-C SSD 10G`** in the on-camera menu). Screen shows **`USB-C SSD ON - PLUG SSD`**.
-3. **Plug in your exFAT USB-C SSD** (use a short, full-featured 10 Gbps USB-C cable).
-4. Wait 1–3 seconds until the green banner appears: **`SSD XXXGB 10G - INSERT SD2`** (or `5G`).
-5. **Now insert any dummy SD card into Slot 2** (it is NEVER written to — it only triggers Sony's Slot 2 mount!).
-6. Set Recording Media to **Slot 2** and hit **REC**! *(Works with 16:9, Open Gate 3.8K `XAVC S-I 4K 240M`, `XAVC S 4K`, and 5.7K!)*
-7. **To return to normal SD recording:** stop REC → unplug the SSD or hold **Trash (`4`) ≥ 1.5 s** (**`USB-C SSD OFF (SD)`**) → put your SD card back in Slot 1 or Slot 2 and shoot normally (Power switch works normally too!).
+**Compilar / Build** (Node.js, Python 3, Zig 0.13.0):
 
----
+```
+cd daemon
+node build_doom_fx30.js
+node build_fx30_suite.js
+```
 
-### C. How to Use `5.7K 3:2` (RAM · Zero NVRAM) / Como usar o `5.7K`
+Defina `ZIG` e `PYTHON` com o caminho de cada programa e coloque em `daemon/` o `startBTCore.sh.stock` da sua própria FX30 6.01. Arquivos da Sony não são distribuídos aqui. / Set `ZIG` and `PYTHON` to each program's path and put `startBTCore.sh.stock` from your own FX30 6.01 in `daemon/`. Sony files are not distributed here.
 
-1. Hold **Center Button (`OK`) ≥ 1.0 s** to open the **TRIES PROJECT RAM Menu**.
-2. Select **`2. 5.7K (XAVC S 4K)`** and press **`OK`**:
-   - If **Open Gate 3.8K** was ON, it is **automatically turned OFF first** for safety.
-   - The menu verifies `0x0155d630 == 0` (Zero NVRAM), displays **`5.7K ON: XAVC S 4K ONLY!`** (`5.7K ON: SO XAVC S 4K!`), and **automatically refreshes the live view**.
-3. Set your camera format to **`XAVC S 4K` (`23.98p` or `25p`)** and record (recommended on **USB-C SSD 10G** or **CFexpress Type A** due to ~300 Mbps bitrate).
-4. **To return to 3.8K or 16:9:** open the menu and toggle **`2. 5.7K (XAVC S 4K)`** OFF (auto-refreshes back to 16:9), or simply power off the camera — **5.7K is 100% RAM-only and never persists across reboots**.
+**Este projeto é baseado no trabalho de Arcane Lantern / This project is based on Arcane Lantern's work: https://github.com/ArcaneLantern — Copyright (C) 2026 Arcane Lantern**
 
----
+- [ArcaneLantern/fx30-open-gate-test](https://github.com/ArcaneLantern/fx30-open-gate-test): Open Gate, 5.7K, playback 3:2. Contribuições de / contributions by **Maximapple** (pixels quentes / hot pixels, foco / focus, bitrate), **gudelgado1** (HDMI 3:2, Full HD 6K), **jeromykovatana** (XML 3:2, 5.7K volátil / volatile) e/and **Himpq** (foco / focus).
+- [SonyHax/fx3-open-gate-research](https://github.com/SonyHax/fx3-open-gate-research): suíte permanente, SSD, RAW e port do DOOM / permanent suite, SSD, RAW and DOOM port.
+- [Erlla/sony-a7m4-custom-firmware](https://github.com/Erlla/sony-a7m4-custom-firmware): pesquisa do SSD USB-C / USB-C SSD research.
+- [nolan2628/ZVE10-Plugin](https://github.com/nolan2628/ZVE10-Plugin): ideia do menu na tela / on-screen menu idea.
+- [ma1co/Sony-PMCA-RE](https://github.com/ma1co/Sony-PMCA-RE): comunicação USB / USB communication.
+- [ozkl/doomgeneric](https://github.com/ozkl/doomgeneric): motor do DOOM / DOOM engine, © id Software, Simon Howard e outros / and others.
+- [pbatard/libwdi](https://github.com/pbatard/libwdi): Zadig.
 
-## 🛡️ Safety, Emergency Kill-Switches & Uninstall
-
-- **Zero Sony ELF binaries modified:** `/usr/lib/*`, `av-cam`, `cpapp-b`, and `appFw.so` are never modified on flash. Only a single 503-byte in-place line is added to `/usr/bin/startBTCore.sh` (original verified backup kept at `/setting/startBTCore.sh.stock`).
-- **SD Card Kill-Switches (no PC needed):**
-  - Place an empty file named **`FX30_SUITE.OFF`** on the SD card root → disables the daemon completely on boot (100% factory stock).
-  - Place **`FX30_OG.OFF`** on the SD card root → skips Open Gate on boot while keeping Playback 3:2 and USB-C SSD available.
-- **1-Click Uninstall:** run **`3. Uninstall (Restore Stock)`** in the Windows or macOS app to restore `/usr/bin/startBTCore.sh` byte-for-byte and remove `/setting/fx30_suited`.
-
----
-
-## 📁 Repository Structure
-
-- `daemon/` — FX30 6.01 AArch64 daemon (`fx30_suited.c`), zero-`ptrace` USB-C SSD 10G engine (`og_usb_ssd.c` / `.h`), Open Gate 3.8K + XAVC S-I + NRT XML tables (`fx30_og38_tables.h`), 5.7K Zero-NVRAM tables (`fx30_og57_tables.h`), `P29` 3:2 playback (`fx30_pb32_p29.h`), preflight/install/uninstall loaders, and Zig build script (`build_fx30_suite.js`).
-- `windows/` — Native Win32 dark GUI (`fx30_win_gui.c`), CT6 runner (`suite_runner.py`), `make_splash.ps1`, `revert_driver.ps1`, and pre-configured `driver/zadig.ini`.
-- `macos/` — Universal `FX30 Suite.app` resources (`mac_runner.py`, `mac_server.py`, `askpass.sh`, `ui/index.html`) + `.github/workflows/build-macos-dmg.yml`.
-
----
-
-## 🙏 Credits & Acknowledgments
-
-This project builds on the incredible open-source reverse-engineering work of the Sony camera community:
-
-- **[SonyHax](https://github.com/SonyHax)** (`fx3-open-gate-research`, `A7Siii-Open-Gate-Research`) — Foundation for the permanent suite architecture, on-camera OSD/input polling, and initial USB-C SSD Slot-2 research.
-- **[ArcaneLantern/fx30-open-gate-test](https://github.com/ArcaneLantern/fx30-open-gate-test)** & contributors — FX30 6.01 Open Gate 3:2 (`L5/L16/L19/S16`), `P29` 3:2 Playback (`avdec8k_fx30_v1`), **PR #30** (`nrt_xml_fx30_601_guarded` NRT XML 3:2 fix), **PR #37** (`og_xavcsi_fx30_601` XAVC S-I 4K All-Intra 3:2), and **PR #48** by **@jeromykovatana** (`og57cp_volatile_fx30_v1` — 100% volatile Zero-NVRAM 5.7K fix in `HsTypeToIndex`).
-- **[Erlla/sony-a7m4-custom-firmware](https://github.com/Erlla/sony-a7m4-custom-firmware)** — Method 19 USB-C SSD research (zero-`ptrace` Beets `CC1`/`CC2` SuperSpeed polarity, `/proc/udm/fusb` `drd_flip`/`typec_flip`, transient `/dev/usb/buspwr`, and sysfs polling architecture).
-- **[nolan2628/ZVE10-Plugin](https://github.com/nolan2628/ZVE10-Plugin)** — Inspiration for on-camera overlay menu design and anti-flicker rendering analysis.
-- **[ma1co/Sony-PMCA-RE](https://github.com/ma1co/Sony-PMCA-RE)** — Sony USB MSC/Senser authentication & service-mode transport library.
-- **[pbatard/libwdi (Zadig)](https://github.com/pbatard/libwdi)** — Windows `libusb-win32` USB driver installer.
-
-Built & maintained by **TRIES PROJECT**.
-
-> **Disclaimer:** Unofficial experimental software exclusively for **Sony ILME-FX30 (Firmware 6.01)**. Back up your settings before use; you assume all risks. Never unplug USB or remove the battery while installing or uninstalling.
+**Licença / License:** os módulos prontos da suíte usam partes GPL-3.0-only e por isso são distribuídos sob a **GPL-3.0-only**. O `DOOM.BIN` é **GPL-2.0-or-later**. O código próprio do TRIES PROJECT que não deriva de terceiros segue em **MIT**. Detalhes em [NOTICE](NOTICE). / The prebuilt suite modules contain GPL-3.0-only parts and are therefore distributed under **GPL-3.0-only**. `DOOM.BIN` is **GPL-2.0-or-later**. TRIES PROJECT's own code that is not derived from others remains **MIT**. Details in [NOTICE](NOTICE).

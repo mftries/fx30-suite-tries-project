@@ -1,0 +1,46 @@
+{
+ "design": "ddxbase_fx30_commit_v1",
+ "build": "fx30_601",
+ "camera": "ILME-FX30 (FX30), firmware 6.01",
+ "kind": "ram_words",
+ "title": "Open-gate dead/hot-pixel fix (ddxbase) step 2: atomic commit branches (0x723c8c + 0x825bb4)",
+ "verification_status": "Offline-emulated only (ARM32 Thumb-2 cpapp-b.bin + AArch64 helper ELFs in Unicorn); NOT yet run on a physical FX30. Same DDX BASE redirect mechanism hardware-proven on ZV-E1 2.02 (ArcaneLantern/zve1-open-gate-test#34).",
+ "artifact_sha256": "2877ba56332e9157bfea7610b2ac8561e6edfbea9c26ff8bafa0531f8fe3a247",
+ "sites": [
+  {
+   "ram_address": "0x723c8c",
+   "old": "f0b503af",
+   "new": "56f0ecb0",
+   "what": "COMMIT 1: b.w 0xb79e68 (sub-quad x_off shifter in hw_sram_writer)"
+  },
+  {
+   "ram_address": "0x825bb4",
+   "old": "2b46fff7",
+   "new": "54f304b9",
+   "what": "COMMIT 2: b.w 0xb79dc0 (BASE defect redirect)"
+  }
+ ],
+ "guards": [
+  {
+   "ram_address": "0x723c7c",
+   "bytes": "406850f80c2061f3114240f80c2080bd",
+   "what": "16-byte stock code guard before hw_sram_writer hook"
+  },
+  {
+   "ram_address": "0x723c90",
+   "bytes": "2de9000b4668002500200024cff25135",
+   "what": "16-byte stock code guard after hw_sram_writer hook"
+  },
+  {
+   "ram_address": "0x825ba4",
+   "bytes": "0ef84046fef6bbf8fff74bf941465a46",
+   "what": "16-byte stock code guard before ddx redirect hook"
+  },
+  {
+   "ram_address": "0x825bb8",
+   "bytes": "bafa0fb0bde8000ff0bdf0b503af4df8",
+   "what": "16-byte stock code guard after ddx redirect hook"
+  }
+ ],
+ "restore": "put back commit words first (E17), then zero caves (D17), or a cold boot (battery out for 10 seconds)"
+}

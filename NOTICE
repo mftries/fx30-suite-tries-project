@@ -1,0 +1,39 @@
+FX30 Suite (TRIES PROJECT)
+https://github.com/mftries/fx30-suite-tries-project
+
+This project is a modified work based on Arcane Lantern's work.
+Copyright (C) 2026 Arcane Lantern
+https://github.com/ArcaneLantern
+It is different from the Arcane Lantern originals and is not made, approved or
+supported by Arcane Lantern or by any contributor named here.
+
+1. GPL-3.0-only (LICENSES/GPL-3.0.txt), with Arcane Lantern's additional terms
+   (section 7). The complete notices, including contributors, are kept in:
+     daemon/gen/fx30_suite_src/og_extras/NOTICE_ArcaneLantern.txt
+     daemon/gen/fx30_suite_src/q1314/NOTICE-arcane-lantern
+   Files that contain or are generated from that material:
+     daemon/fx30_og38_tables.h     daemon/fx30_og57_tables.h
+     daemon/fx30_pb32_p29.h        daemon/fx30_og_extras.h
+     daemon/fx30_og_extras_tables.h
+     daemon/fx30_quality.h         daemon/fx30_q_tables.h
+     daemon/gen/
+   The prebuilt suite modules (libJit_fx30_*.so, inside the Windows and macOS
+   apps) include this material and are distributed as a whole under
+   GPL-3.0-only. The complete source is in this repository.
+
+2. GPL-2.0-or-later (LICENSES/GPL-2.0.txt):
+     doom/                 doomgeneric, https://github.com/ozkl/doomgeneric
+                           (c) id Software, Simon Howard and others
+     daemon/fx30_doom.c    FX30 port
+   DOOM.BIN is a separate program built from these files. No game data (WAD)
+   is distributed here. DOOM is a trademark of id Software LLC.
+
+3. MIT, Copyright (c) 2026 SonyHax (LICENSES/SonyHax-MIT.txt):
+   parts of the permanent suite, SSD, RAW and DOOM display code adapted from
+   https://github.com/SonyHax/fx3-open-gate-research
+
+4. MIT, Copyright (c) 2026 TRIES PROJECT (LICENSE):
+   the project's own code that does not fall under items 1 to 3.
+
+Sony, Alpha and the camera model names are trademarks of Sony Group Corporation
+or its affiliates. This is an independent project, not affiliated with Sony.

@@ -41,6 +41,7 @@ jobs:
           cp macos/mac_runner.py "$RES/"
           cp macos/mac_server.py "$RES/"
           cp macos/askpass.sh "$RES/"
+          cp -R LICENSE NOTICE LICENSES "$RES/"
           cp "macos/FX30 Suite.app/Contents/Info.plist" "dmg_stage/FX30 Suite.app/Contents/Info.plist"
           cp "macos/FX30 Suite.app/Contents/MacOS/FX30Suite" "$RES/launch.sh"
 

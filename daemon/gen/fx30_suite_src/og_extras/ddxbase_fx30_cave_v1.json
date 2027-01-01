@@ -1,0 +1,822 @@
+{
+ "design": "ddxbase_fx30_cave_v1",
+ "build": "fx30_601",
+ "camera": "ILME-FX30 (FX30), firmware 6.01",
+ "kind": "ram_words",
+ "title": "Open-gate dead/hot-pixel fix (ddxbase) step 1: Thumb-2 BASE redirect + sub-quad shifter caves",
+ "verification_status": "Offline-emulated only (ARM32 Thumb-2 cpapp-b.bin + AArch64 helper ELFs in Unicorn); NOT yet run on a physical FX30. Same DDX BASE redirect mechanism hardware-proven on ZV-E1 2.02 (ArcaneLantern/zve1-open-gate-test#34).",
+ "artifact_sha256": "2877ba56332e9157bfea7610b2ac8561e6edfbea9c26ff8bafa0531f8fe3a247",
+ "sites": [
+  {
+   "ram_address": "0xb79dc0",
+   "old": "00000000",
+   "new": "2b46d6f8",
+   "what": "BASE redirect cave word 0"
+  },
+  {
+   "ram_address": "0xb79dc4",
+   "old": "00000000",
+   "new": "00c02cf4",
+   "what": "BASE redirect cave word 1"
+  },
+  {
+   "ram_address": "0xb79dc8",
+   "old": "00000000",
+   "new": "005cbcf5",
+   "what": "BASE redirect cave word 2"
+  },
+  {
+   "ram_address": "0xb79dcc",
+   "old": "00000000",
+   "new": "026f07d0",
+   "what": "BASE redirect cave word 3"
+  },
+  {
+   "ram_address": "0xb79dd0",
+   "old": "00000000",
+   "new": "2cf0100c",
+   "what": "BASE redirect cave word 4"
+  },
+  {
+   "ram_address": "0xb79dd4",
+   "old": "00000000",
+   "new": "bcf5086f",
+   "what": "BASE redirect cave word 5"
+  },
+  {
+   "ram_address": "0xb79dd8",
+   "old": "00000000",
+   "new": "02d0bcf5",
+   "what": "BASE redirect cave word 6"
+  },
+  {
+   "ram_address": "0xb79ddc",
+   "old": "00000000",
+   "new": "0c6f3ed1",
+   "what": "BASE redirect cave word 7"
+  },
+  {
+   "ram_address": "0xb79de0",
+   "old": "00000000",
+   "new": "d2f800c0",
+   "what": "BASE redirect cave word 8"
+  },
+  {
+   "ram_address": "0xb79de4",
+   "old": "00000000",
+   "new": "4ff6ff7e",
+   "what": "BASE redirect cave word 9"
+  },
+  {
+   "ram_address": "0xb79de8",
+   "old": "00000000",
+   "new": "f44538d0",
+   "what": "BASE redirect cave word 10"
+  },
+  {
+   "ram_address": "0xb79dec",
+   "old": "00000000",
+   "new": "92f814c0",
+   "what": "BASE redirect cave word 11"
+  },
+  {
+   "ram_address": "0xb79df0",
+   "old": "00000000",
+   "new": "1cf0020f",
+   "what": "BASE redirect cave word 12"
+  },
+  {
+   "ram_address": "0xb79df4",
+   "old": "00000000",
+   "new": "33d1b3f8",
+   "what": "BASE redirect cave word 13"
+  },
+  {
+   "ram_address": "0xb79df8",
+   "old": "00000000",
+   "new": "00c040f6",
+   "what": "BASE redirect cave word 14"
+  },
+  {
+   "ram_address": "0xb79dfc",
+   "old": "00000000",
+   "new": "1c5ef445",
+   "what": "BASE redirect cave word 15"
+  },
+  {
+   "ram_address": "0xb79e00",
+   "old": "00000000",
+   "new": "2dd9b2f8",
+   "what": "BASE redirect cave word 16"
+  },
+  {
+   "ram_address": "0xb79e04",
+   "old": "00000000",
+   "new": "1ce0f445",
+   "what": "BASE redirect cave word 17"
+  },
+  {
+   "ram_address": "0xb79e08",
+   "old": "00000000",
+   "new": "29d00fb4",
+   "what": "BASE redirect cave word 18"
+  },
+  {
+   "ram_address": "0xb79e0c",
+   "old": "00000000",
+   "new": "8ab00020",
+   "what": "BASE redirect cave word 19"
+  },
+  {
+   "ram_address": "0xb79e10",
+   "old": "00000000",
+   "new": "0021cde9",
+   "what": "BASE redirect cave word 20"
+  },
+  {
+   "ram_address": "0xb79e14",
+   "old": "00000000",
+   "new": "0001cde9",
+   "what": "BASE redirect cave word 21"
+  },
+  {
+   "ram_address": "0xb79e18",
+   "old": "00000000",
+   "new": "0201cde9",
+   "what": "BASE redirect cave word 22"
+  },
+  {
+   "ram_address": "0xb79e1c",
+   "old": "00000000",
+   "new": "0401cde9",
+   "what": "BASE redirect cave word 23"
+  },
+  {
+   "ram_address": "0xb79e20",
+   "old": "00000000",
+   "new": "06014ff4",
+   "what": "BASE redirect cave word 24"
+  },
+  {
+   "ram_address": "0xb79e24",
+   "old": "00000000",
+   "new": "00400890",
+   "what": "BASE redirect cave word 25"
+  },
+  {
+   "ram_address": "0xb79e28",
+   "old": "00000000",
+   "new": "307900f0",
+   "what": "BASE redirect cave word 26"
+  },
+  {
+   "ram_address": "0xb79e2c",
+   "old": "00000000",
+   "new": "600040f0",
+   "what": "BASE redirect cave word 27"
+  },
+  {
+   "ram_address": "0xb79e30",
+   "old": "00000000",
+   "new": "10008df8",
+   "what": "BASE redirect cave word 28"
+  },
+  {
+   "ram_address": "0xb79e34",
+   "old": "00000000",
+   "new": "24006846",
+   "what": "BASE redirect cave word 29"
+  },
+  {
+   "ram_address": "0xb79e38",
+   "old": "00000000",
+   "new": "08a94a46",
+   "what": "BASE redirect cave word 30"
+  },
+  {
+   "ram_address": "0xb79e3c",
+   "old": "00000000",
+   "new": "abf455ff",
+   "what": "BASE redirect cave word 31"
+  },
+  {
+   "ram_address": "0xb79e40",
+   "old": "00000000",
+   "new": "9df814c0",
+   "what": "BASE redirect cave word 32"
+  },
+  {
+   "ram_address": "0xb79e44",
+   "old": "00000000",
+   "new": "0df1280e",
+   "what": "BASE redirect cave word 33"
+  },
+  {
+   "ram_address": "0xb79e48",
+   "old": "00000000",
+   "new": "9ee80f00",
+   "what": "BASE redirect cave word 34"
+  },
+  {
+   "ram_address": "0xb79e4c",
+   "old": "00000000",
+   "new": "1cf0020f",
+   "what": "BASE redirect cave word 35"
+  },
+  {
+   "ram_address": "0xb79e50",
+   "old": "00000000",
+   "new": "18bf6a46",
+   "what": "BASE redirect cave word 36"
+  },
+  {
+   "ram_address": "0xb79e54",
+   "old": "00000000",
+   "new": "abf46bf9",
+   "what": "BASE redirect cave word 37"
+  },
+  {
+   "ram_address": "0xb79e58",
+   "old": "00000000",
+   "new": "0eb0abf4",
+   "what": "BASE redirect cave word 38"
+  },
+  {
+   "ram_address": "0xb79e5c",
+   "old": "00000000",
+   "new": "aebeabf4",
+   "what": "BASE redirect cave word 39"
+  },
+  {
+   "ram_address": "0xb79e60",
+   "old": "00000000",
+   "new": "66f9abf4",
+   "what": "BASE redirect cave word 40"
+  },
+  {
+   "ram_address": "0xb79e64",
+   "old": "00000000",
+   "new": "aabe00bf",
+   "what": "BASE redirect cave word 41"
+  },
+  {
+   "ram_address": "0xb79e68",
+   "old": "00000000",
+   "new": "f0b503af",
+   "what": "sub-quad shift cave word 42"
+  },
+  {
+   "ram_address": "0xb79e6c",
+   "old": "00000000",
+   "new": "002b00f0",
+   "what": "sub-quad shift cave word 43"
+  },
+  {
+   "ram_address": "0xb79e70",
+   "old": "00000000",
+   "new": "af80a1eb",
+   "what": "sub-quad shift cave word 44"
+  },
+  {
+   "ram_address": "0xb79e74",
+   "old": "00000000",
+   "new": "060c3cf0",
+   "what": "sub-quad shift cave word 45"
+  },
+  {
+   "ram_address": "0xb79e78",
+   "old": "00000000",
+   "new": "040c40f0",
+   "what": "sub-quad shift cave word 46"
+  },
+  {
+   "ram_address": "0xb79e7c",
+   "old": "00000000",
+   "new": "a980d6f8",
+   "what": "sub-quad shift cave word 47"
+  },
+  {
+   "ram_address": "0xb79e80",
+   "old": "00000000",
+   "new": "10c0d7f8",
+   "what": "sub-quad shift cave word 48"
+  },
+  {
+   "ram_address": "0xb79e84",
+   "old": "00000000",
+   "new": "10e0beeb",
+   "what": "sub-quad shift cave word 49"
+  },
+  {
+   "ram_address": "0xb79e88",
+   "old": "00000000",
+   "new": "9c0f40f0",
+   "what": "sub-quad shift cave word 50"
+  },
+  {
+   "ram_address": "0xb79e8c",
+   "old": "00000000",
+   "new": "a1801cf0",
+   "what": "sub-quad shift cave word 51"
+  },
+  {
+   "ram_address": "0xb79e90",
+   "old": "00000000",
+   "new": "030c00f0",
+   "what": "sub-quad shift cave word 52"
+  },
+  {
+   "ram_address": "0xb79e94",
+   "old": "00000000",
+   "new": "9d802de9",
+   "what": "sub-quad shift cave word 53"
+  },
+  {
+   "ram_address": "0xb79e98",
+   "old": "00000000",
+   "new": "000f4668",
+   "what": "sub-quad shift cave word 54"
+  },
+  {
+   "ram_address": "0xb79e9c",
+   "old": "00000000",
+   "new": "00250024",
+   "what": "sub-quad shift cave word 55"
+  },
+  {
+   "ram_address": "0xb79ea0",
+   "old": "00000000",
+   "new": "cff25135",
+   "what": "sub-quad shift cave word 56"
+  },
+  {
+   "ram_address": "0xb79ea4",
+   "old": "00000000",
+   "new": "ae4205f5",
+   "what": "sub-quad shift cave word 57"
+  },
+  {
+   "ram_address": "0xb79ea8",
+   "old": "00000000",
+   "new": "e00508bf",
+   "what": "sub-quad shift cave word 58"
+  },
+  {
+   "ram_address": "0xb79eac",
+   "old": "00000000",
+   "new": "0124ae42",
+   "what": "sub-quad shift cave word 59"
+  },
+  {
+   "ram_address": "0xb79eb0",
+   "old": "00000000",
+   "new": "08bf0224",
+   "what": "sub-quad shift cave word 60"
+  },
+  {
+   "ram_address": "0xb79eb4",
+   "old": "00000000",
+   "new": "46f23c56",
+   "what": "sub-quad shift cave word 61"
+  },
+  {
+   "ram_address": "0xb79eb8",
+   "old": "00000000",
+   "new": "c0f2c706",
+   "what": "sub-quad shift cave word 62"
+  },
+  {
+   "ram_address": "0xb79ebc",
+   "old": "00000000",
+   "new": "04eb4404",
+   "what": "sub-quad shift cave word 63"
+  },
+  {
+   "ram_address": "0xb79ec0",
+   "old": "00000000",
+   "new": "06eb8404",
+   "what": "sub-quad shift cave word 64"
+  },
+  {
+   "ram_address": "0xb79ec4",
+   "old": "00000000",
+   "new": "25686368",
+   "what": "sub-quad shift cave word 65"
+  },
+  {
+   "ram_address": "0xb79ec8",
+   "old": "00000000",
+   "new": "a468d7f8",
+   "what": "sub-quad shift cave word 66"
+  },
+  {
+   "ram_address": "0xb79ecc",
+   "old": "00000000",
+   "new": "14904c44",
+   "what": "sub-quad shift cave word 67"
+  },
+  {
+   "ram_address": "0xb79ed0",
+   "old": "00000000",
+   "new": "0c6005eb",
+   "what": "sub-quad shift cave word 68"
+  },
+  {
+   "ram_address": "0xb79ed4",
+   "old": "00000000",
+   "new": "0901b3eb",
+   "what": "sub-quad shift cave word 69"
+  },
+  {
+   "ram_address": "0xb79ed8",
+   "old": "00000000",
+   "new": "090338bf",
+   "what": "sub-quad shift cave word 70"
+  },
+  {
+   "ram_address": "0xb79edc",
+   "old": "00000000",
+   "new": "0023bd68",
+   "what": "sub-quad shift cave word 71"
+  },
+  {
+   "ram_address": "0xb79ee0",
+   "old": "00000000",
+   "new": "fc683e69",
+   "what": "sub-quad shift cave word 72"
+  },
+  {
+   "ram_address": "0xb79ee4",
+   "old": "00000000",
+   "new": "06eb1547",
+   "what": "sub-quad shift cave word 73"
+  },
+  {
+   "ram_address": "0xb79ee8",
+   "old": "00000000",
+   "new": "14fa85f5",
+   "what": "sub-quad shift cave word 74"
+  },
+  {
+   "ram_address": "0xb79eec",
+   "old": "00000000",
+   "new": "e146ccf1",
+   "what": "sub-quad shift cave word 75"
+  },
+  {
+   "ram_address": "0xb79ef0",
+   "old": "00000000",
+   "new": "040a0020",
+   "what": "sub-quad shift cave word 76"
+  },
+  {
+   "ram_address": "0xb79ef4",
+   "old": "00000000",
+   "new": "4ff00008",
+   "what": "sub-quad shift cave word 77"
+  },
+  {
+   "ram_address": "0xb79ef8",
+   "old": "00000000",
+   "new": "52f804bb",
+   "what": "sub-quad shift cave word 78"
+  },
+  {
+   "ram_address": "0xb79efc",
+   "old": "00000000",
+   "new": "cbf30d4c",
+   "what": "sub-quad shift cave word 79"
+  },
+  {
+   "ram_address": "0xb79f00",
+   "old": "00000000",
+   "new": "ac4550d8",
+   "what": "sub-quad shift cave word 80"
+  },
+  {
+   "ram_address": "0xb79f04",
+   "old": "00000000",
+   "new": "a445f7d3",
+   "what": "sub-quad shift cave word 81"
+  },
+  {
+   "ram_address": "0xb79f08",
+   "old": "00000000",
+   "new": "0bf00f0c",
+   "what": "sub-quad shift cave word 82"
+  },
+  {
+   "ram_address": "0xb79f0c",
+   "old": "00000000",
+   "new": "0cfa0afc",
+   "what": "sub-quad shift cave word 83"
+  },
+  {
+   "ram_address": "0xb79f10",
+   "old": "00000000",
+   "new": "1cf00f0c",
+   "what": "sub-quad shift cave word 84"
+  },
+  {
+   "ram_address": "0xb79f14",
+   "old": "00000000",
+   "new": "20d0cbf3",
+   "what": "sub-quad shift cave word 85"
+  },
+  {
+   "ram_address": "0xb79f18",
+   "old": "00000000",
+   "new": "0b1eaef1",
+   "what": "sub-quad shift cave word 86"
+  },
+  {
+   "ram_address": "0xb79f1c",
+   "old": "00000000",
+   "new": "010eb645",
+   "what": "sub-quad shift cave word 87"
+  },
+  {
+   "ram_address": "0xb79f20",
+   "old": "00000000",
+   "new": "1ad3be45",
+   "what": "sub-quad shift cave word 88"
+  },
+  {
+   "ram_address": "0xb79f24",
+   "old": "00000000",
+   "new": "18d24fea",
+   "what": "sub-quad shift cave word 89"
+  },
+  {
+   "ram_address": "0xb79f28",
+   "old": "00000000",
+   "new": "0e1e4cea",
+   "what": "sub-quad shift cave word 90"
+  },
+  {
+   "ram_address": "0xb79f2c",
+   "old": "00000000",
+   "new": "0e0c4fea",
+   "what": "sub-quad shift cave word 91"
+  },
+  {
+   "ram_address": "0xb79f30",
+   "old": "00000000",
+   "new": "1b4e6ef3",
+   "what": "sub-quad shift cave word 92"
+  },
+  {
+   "ram_address": "0xb79f34",
+   "old": "00000000",
+   "new": "1d4cb8f1",
+   "what": "sub-quad shift cave word 93"
+  },
+  {
+   "ram_address": "0xb79f38",
+   "old": "00000000",
+   "new": "000f0cd0",
+   "what": "sub-quad shift cave word 94"
+  },
+  {
+   "ram_address": "0xb79f3c",
+   "old": "00000000",
+   "new": "88ea0c0e",
+   "what": "sub-quad shift cave word 95"
+  },
+  {
+   "ram_address": "0xb79f40",
+   "old": "00000000",
+   "new": "5fea1e1e",
+   "what": "sub-quad shift cave word 96"
+  },
+  {
+   "ram_address": "0xb79f44",
+   "old": "00000000",
+   "new": "02d148ea",
+   "what": "sub-quad shift cave word 97"
+  },
+  {
+   "ram_address": "0xb79f48",
+   "old": "00000000",
+   "new": "0c0805e0",
+   "what": "sub-quad shift cave word 98"
+  },
+  {
+   "ram_address": "0xb79f4c",
+   "old": "00000000",
+   "new": "984202d2",
+   "what": "sub-quad shift cave word 99"
+  },
+  {
+   "ram_address": "0xb79f50",
+   "old": "00000000",
+   "new": "41f8048b",
+   "what": "sub-quad shift cave word 100"
+  },
+  {
+   "ram_address": "0xb79f54",
+   "old": "00000000",
+   "new": "0430e046",
+   "what": "sub-quad shift cave word 101"
+  },
+  {
+   "ram_address": "0xb79f58",
+   "old": "00000000",
+   "new": "0bf00f0c",
+   "what": "sub-quad shift cave word 102"
+  },
+  {
+   "ram_address": "0xb79f5c",
+   "old": "00000000",
+   "new": "2cfa09fc",
+   "what": "sub-quad shift cave word 103"
+  },
+  {
+   "ram_address": "0xb79f60",
+   "old": "00000000",
+   "new": "1cf00f0c",
+   "what": "sub-quad shift cave word 104"
+  },
+  {
+   "ram_address": "0xb79f64",
+   "old": "00000000",
+   "new": "c8d0cbf3",
+   "what": "sub-quad shift cave word 105"
+  },
+  {
+   "ram_address": "0xb79f68",
+   "old": "00000000",
+   "new": "0b1eb645",
+   "what": "sub-quad shift cave word 106"
+  },
+  {
+   "ram_address": "0xb79f6c",
+   "old": "00000000",
+   "new": "c4d3be45",
+   "what": "sub-quad shift cave word 107"
+  },
+  {
+   "ram_address": "0xb79f70",
+   "old": "00000000",
+   "new": "c2d25fea",
+   "what": "sub-quad shift cave word 108"
+  },
+  {
+   "ram_address": "0xb79f74",
+   "old": "00000000",
+   "new": "0e1e4cea",
+   "what": "sub-quad shift cave word 109"
+  },
+  {
+   "ram_address": "0xb79f78",
+   "old": "00000000",
+   "new": "0e0c4fea",
+   "what": "sub-quad shift cave word 110"
+  },
+  {
+   "ram_address": "0xb79f7c",
+   "old": "00000000",
+   "new": "1b4e6ef3",
+   "what": "sub-quad shift cave word 111"
+  },
+  {
+   "ram_address": "0xb79f80",
+   "old": "00000000",
+   "new": "1d4cb8f1",
+   "what": "sub-quad shift cave word 112"
+  },
+  {
+   "ram_address": "0xb79f84",
+   "old": "00000000",
+   "new": "000f0cd0",
+   "what": "sub-quad shift cave word 113"
+  },
+  {
+   "ram_address": "0xb79f88",
+   "old": "00000000",
+   "new": "88ea0c0e",
+   "what": "sub-quad shift cave word 114"
+  },
+  {
+   "ram_address": "0xb79f8c",
+   "old": "00000000",
+   "new": "5fea1e1e",
+   "what": "sub-quad shift cave word 115"
+  },
+  {
+   "ram_address": "0xb79f90",
+   "old": "00000000",
+   "new": "02d148ea",
+   "what": "sub-quad shift cave word 116"
+  },
+  {
+   "ram_address": "0xb79f94",
+   "old": "00000000",
+   "new": "0c08afe7",
+   "what": "sub-quad shift cave word 117"
+  },
+  {
+   "ram_address": "0xb79f98",
+   "old": "00000000",
+   "new": "984202d2",
+   "what": "sub-quad shift cave word 118"
+  },
+  {
+   "ram_address": "0xb79f9c",
+   "old": "00000000",
+   "new": "41f8048b",
+   "what": "sub-quad shift cave word 119"
+  },
+  {
+   "ram_address": "0xb79fa0",
+   "old": "00000000",
+   "new": "0430e046",
+   "what": "sub-quad shift cave word 120"
+  },
+  {
+   "ram_address": "0xb79fa4",
+   "old": "00000000",
+   "new": "a8e7b8f1",
+   "what": "sub-quad shift cave word 121"
+  },
+  {
+   "ram_address": "0xb79fa8",
+   "old": "00000000",
+   "new": "000f04d0",
+   "what": "sub-quad shift cave word 122"
+  },
+  {
+   "ram_address": "0xb79fac",
+   "old": "00000000",
+   "new": "984202d2",
+   "what": "sub-quad shift cave word 123"
+  },
+  {
+   "ram_address": "0xb79fb0",
+   "old": "00000000",
+   "new": "41f8048b",
+   "what": "sub-quad shift cave word 124"
+  },
+  {
+   "ram_address": "0xb79fb4",
+   "old": "00000000",
+   "new": "043010f0",
+   "what": "sub-quad shift cave word 125"
+  },
+  {
+   "ram_address": "0xb79fb8",
+   "old": "00000000",
+   "new": "040f06d0",
+   "what": "sub-quad shift cave word 126"
+  },
+  {
+   "ram_address": "0xb79fbc",
+   "old": "00000000",
+   "new": "984204d2",
+   "what": "sub-quad shift cave word 127"
+  },
+  {
+   "ram_address": "0xb79fc0",
+   "old": "00000000",
+   "new": "4ff0ff3c",
+   "what": "sub-quad shift cave word 128"
+  },
+  {
+   "ram_address": "0xb79fc4",
+   "old": "00000000",
+   "new": "41f804cb",
+   "what": "sub-quad shift cave word 129"
+  },
+  {
+   "ram_address": "0xb79fc8",
+   "old": "00000000",
+   "new": "0430bde8",
+   "what": "sub-quad shift cave word 130"
+  },
+  {
+   "ram_address": "0xb79fcc",
+   "old": "00000000",
+   "new": "000ff0bd",
+   "what": "sub-quad shift cave word 131"
+  },
+  {
+   "ram_address": "0xb79fd0",
+   "old": "00000000",
+   "new": "a9f75eb6",
+   "what": "sub-quad shift cave word 132"
+  }
+ ],
+ "guards": [
+  {
+   "ram_address": "0xb79db0",
+   "bytes": "00000000000000000000000000000000",
+   "what": "16-byte zero guard before cave"
+  },
+  {
+   "ram_address": "0xb79fd4",
+   "bytes": "00000000000000000000000000000000",
+   "what": "16-byte zero guard after cave"
+  }
+ ],
+ "restore": "put back commit words first (E17), then zero caves (D17), or a cold boot (battery out for 10 seconds)"
+}

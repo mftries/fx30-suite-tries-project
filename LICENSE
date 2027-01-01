@@ -19,3 +19,9 @@ AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
 LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
+
+---
+Scope: this MIT license covers only the original TRIES PROJECT code. Other parts,
+including material Copyright (C) 2026 Arcane Lantern (https://github.com/ArcaneLantern),
+keep their own licenses. The prebuilt suite modules are distributed under GPL-3.0-only
+and DOOM.BIN under GPL-2.0-or-later. See NOTICE and the LICENSES folder.

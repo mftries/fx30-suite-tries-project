@@ -1,0 +1,140 @@
+FX30 open gate test kit
+Copyright (C) 2026 Arcane Lantern
+https://github.com/ArcaneLantern
+
+This program is free software: you can redistribute it and/or modify it
+under the terms of the GNU General Public License, version 3 only
+(SPDX: GPL-3.0-only), as published by the Free Software Foundation, with
+the additional terms below. The full licence text is in LICENSE.
+
+This program is distributed in the hope that it will be useful, but
+WITHOUT ANY WARRANTY; without even the implied warranty of
+MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the GNU General
+Public License for more details. Patching a camera's memory is at your
+own risk.
+
+
+Additional terms (GNU GPL version 3, section 7)
+-----------------------------------------------
+
+These terms apply to all material in this repository that Arcane Lantern
+holds the copyright in, and to every copy, modified version and work based
+on it. They are additional terms permitted by section 7 of the licence.
+
+1. Credit (section 7(b)).
+   Every copy, modified version and work based on this material must keep
+   intact the line "Copyright (C) 2026 Arcane Lantern" together with the
+   link https://github.com/ArcaneLantern, both:
+     a. in the source: in LICENSE and NOTICE, and in the copyright header
+        of each file that carries one; and
+     b. where the program shows Appropriate Legal Notices (in this kit: the
+        banner its launchers and scripts print when they start, and the
+        About box or credit line of its desktop window and Android app),
+        or, for a work without such a place, in its documentation.
+   A work based on this material that is distributed in any form must also
+   say, in its README or other documentation, that it is based on Arcane
+   Lantern's work, with the link.
+   This applies equally to designs, patch sites and values, build ids,
+   helper libraries, file formats, findings and documentation taken from
+   this repository, whether copied, ported to another camera, translated
+   into another language, or rewritten.
+
+2. No false origin (section 7(c)).
+   No one may misrepresent the origin of this material. In particular, no
+   one may present this material, or a work based on it, as their own
+   original work, or state or imply that they hold the copyright in the
+   parts that come from Arcane Lantern. A modified version must be marked
+   in reasonable ways as different from the Arcane Lantern original, and
+   must say that it is based on Arcane Lantern's work.
+
+3. Names and marks (section 7(e)).
+   This licence grants no right to use the name "Arcane Lantern" as a
+   trade name, trademark or service mark, except as needed to give the
+   credit required by term 1 and to describe the origin of the work
+   truthfully.
+
+4. Names in publicity (section 7(d)).
+   No one may use the name "Arcane Lantern", or the name of any author or
+   contributor named in this file, for publicity purposes: to advertise,
+   promote or endorse a work based on this material, or to state or imply
+   that Arcane Lantern or any of them made, approved, endorses or supports
+   it. In particular, a work based on this material may not use "Arcane
+   Lantern" in its product, app, project or repository name. The truthful
+   statement of origin that terms 1 and 2 require (for example "based on
+   Arcane Lantern's work, https://github.com/ArcaneLantern") is not
+   publicity: it is required.
+
+Removing these terms from a copy is not permitted (section 7, fourth
+paragraph): they travel with the material.
+
+
+Contributions
+-------------
+
+Contributors keep the copyright in their own contributions, which are
+licensed under the GNU GPL version 3 as they were contributed; the
+additional terms above cover Arcane Lantern's material. Thank you to:
+
+  Maximapple              the 4-axis anamorphic IBIS Roll Lock
+                          (ibisroll_fx30_v1, I16/I17, pull request 45), the
+                          dead/hot-pixel fix alignment (ddxbase_fx30_v1,
+                          pull request 35), the macOS first-command retry
+                          and Spotlight fix (pull request 41), and keeping
+                          the device serial number out of the session log
+                          (pull request 23)
+  gudelgado1              the HDMI 3:2 open gate monitoring design and
+                          verifier (contrib/fx30_hdmi_3x2, pull request 38)
+                          and the standalone 1080p 6K oversampling steps
+                          L41/L42 (contrib/fx30-6.01-1080p-oversample, pull
+                          request 34)
+  jeromykovatana          the NRT XML 3840x2560 designs and verifier
+                          (contrib/fx30_nrt_xml, pull request 30), the macOS
+                          kernel-driver detach check (pull request 25),
+                          finding why the 5.7K step's scaler unit-count
+                          setting outlives a battery pull and can restart the
+                          camera (issue 31), and the reading of the camera's
+                          own stop in CAM_VD_SEQUENCE that PORT_NOTES.md
+                          quotes (zve10ii-open-gate-test issues 3, 4 and 6)
+  donisioloswijk122-oss, preston-inter
+                          the same stop, read from their own cameras'
+                          dumps (zve10ii-open-gate-test issues 3 and 9)
+  t2r05                   the FX30 6.00 PAL open gate work
+                          (contrib/fx30-6.00-pal, pull request 14)
+  leogenot                the macOS layer this kit carries: the macOS
+                          launchers, setup.command and run.sh, and the macOS
+                          USB takeover from Apple's driver with its tests
+                          (test_macos_takeover.py), first written for the
+                          A7 IV kit; and the A7 IV research
+                          (sony-a7iv-feature-research) that the USB
+                          first-contact predictions cite
+
+Their work is credited in the git history and in the files they wrote.
+
+
+Third-party software
+--------------------
+
+This repository contains, or its launchers install, software by others
+under their own licences, all compatible with GPL-3.0-only. Each keeps
+its own copyright and licence:
+
+  Sony-PMCA-RE (vendored in windows/tools/third_party/sony-pmca-re)
+                          MIT, Copyright (c) 2015 ma1co
+  pyusb (installed by setup)              BSD-3-Clause
+  pycryptodomex (installed by setup)      BSD-2-Clause and public domain
+  libusb-package (installed by setup)     Apache-2.0; it carries
+                          libusb, LGPL-2.1-or-later
+  PyInstaller (optional, to package the window)  GPL-2.0-or-later with
+                          its bootloader exception
+  Python and Tk           PSF License, Tcl/Tk licence
+  Android app: Chaquopy (MIT), AndroidX (Apache-2.0), Python (PSF)
+
+
+Not affiliated with Sony
+------------------------
+
+This is an independent project. It is not made, endorsed or supported by
+Sony. Sony, Alpha and the camera model names are trademarks of Sony Group
+Corporation or its affiliates, used here only to say which cameras the
+kit is for. Sony keeps every right in its own firmware and data; the
+copyright and terms above cover only Arcane Lantern's material.
